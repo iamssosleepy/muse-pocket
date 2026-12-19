@@ -487,6 +487,10 @@ static void set_asleep(bool asleep, const char *why)
     if (asleep != muse_state_asleep()) {
         ESP_LOGI(TAG, "%s (%s)", asleep ? "sleeping" : "waking", why);
         muse_state_set_asleep(asleep);
+        if (!asleep) {
+            extern void pocket_display_wake(void);
+            pocket_display_wake();
+        }
 #if CONFIG_MUSE_BOARD_SENSECAP_WATCHER
         if (asleep) {
             muse_review_close();   /* auto-sleep too: waking shows the live caption */
@@ -3291,7 +3295,8 @@ static void serial_task(void *arg)
             }else if(line&&whole&&!strcmp(line,"relay.wx")){extern void force_weather(void);force_weather();}
             else
 #if CONFIG_MUSE_BOARD_WAVESHARE_S3_175C
-            if(line&&whole&&!strcmp(line,"sync?")){extern void pocket_te_report(void);pocket_te_report();}
+            if(line&&whole&&!strcmp(line,"resume?")){extern void pocket_wake_report(void);pocket_wake_report();}
+            else if(line&&whole&&!strcmp(line,"sync?")){extern void pocket_te_report(void);pocket_te_report();}
             else
 #endif
             if(line&&whole&&!strcmp(line,"glide?")){extern void pocket_glide_report(void);pocket_glide_report();}

@@ -86,6 +86,8 @@ extern "C" {
 #include "muse_state.h"
 #include "muse_wifi.h"
 bool phone_or_wifi(void);
+unsigned app_setup_generation(void);
+void pocket_request_wake(const char *, unsigned);
 bool phone_route(void);
 void phone_chat_state(bool);
 int phone_muse(const char *,int,int,const esp_tls_cfg_t *,esp_tls_t *);
@@ -246,6 +248,9 @@ struct conn_t {
 static conn_t s_conn;
 static bool s_connected;
 static bool chat_phone;
+static unsigned pocket_pair_gen;
+static bool paired_target;
+static bool idle_closed;
 static muse_account_vm_t s_vm;       /* cached per-VM credentials */
 static bool s_vm_direct;           /* s_vm.vm_token is the device token itself */
 /* How to authenticate on s_vm: a keyed device's VM gets the device-key
@@ -1237,7 +1242,9 @@ static bool resolve_vm(char *err, size_t err_cap)
     }
     char want[MUSE_VM_MAX + 1];
     muse_settings_vm_id(want);
+    paired_target = false;
     if (!muse_settings_device_token_len()) {
+        pocket_pair_gen = app_setup_generation();
         /* No token of our own: use the device's Muse account and device key,
          * when it has one, on the server the device was provisioned with. The
          * Muse server setting never receives the device's bearer. */
@@ -1248,6 +1255,7 @@ static bool resolve_vm(char *err, size_t err_cap)
             found = false;
         }
         if (found && s_vm_auth.mode != MUSE_DEVICE_AUTH_UNUSABLE) {
+            paired_target = pocket_pair_gen == app_setup_generation();
             ESP_LOGI(TAG, "VM %s (%s) via device account, %s", s_vm.vm_id, s_vm.vm_name,
                      s_vm_auth.mode == MUSE_DEVICE_AUTH_KEYED ? "device key" : "keyless");
             return true;
@@ -1469,14 +1477,23 @@ static bool ensure_connected(void)
         if (!resolve_vm(err, sizeof(err))) {
             break;
         }
-        int status;
+        int status = 0;
         if (connect_once(err, sizeof(err), &status)) {
+            idle_closed = false;
             /* The settings page shows the VM in its VM ID row. */
             muse_chat_report_vm(s_vm.vm_id);
             muse_chat_report(MUSE_CHAT_REACHABLE, "");
             return true;
         }
         disconnect(err);
+        if (paired_target && !muse_settings_device_token_len() &&
+            (status == 502 || status == 503 || status == 504)) {
+            pocket_request_wake(s_vm.vm_id, pocket_pair_gen);
+            if (s_auto_next_us == INT64_MAX) {
+                s_auto_next_us = now_us() + AUTO_RETRY_MIN_US;
+                s_auto_backoff_us = AUTO_RETRY_MIN_US;
+            }
+        }
         /* A refused VM token may just be stale: fetch a fresh one once. */
         if ((status == 401 || status == 403) && !s_vm_direct) {
             forget_vm();
@@ -4552,7 +4569,10 @@ static void handle(const cmd_t &cmd)
     case CMD_CONNECT:
         if (s_turn.phase == P_IDLE && !call_busy()) {
             disconnect("reconnect requested");
-            ensure_connected();
+            if (!ensure_connected() && s_auto_next_us == INT64_MAX) {
+                s_auto_next_us = now_us() + AUTO_RETRY_MIN_US;
+                s_auto_backoff_us = AUTO_RETRY_MIN_US;
+            }
         }
         break;
     case CMD_FORGET:
@@ -4612,7 +4632,12 @@ static void handle(const cmd_t &cmd)
             turn_fail("CANCELLED");
         }
         break;
-    case CMD_WAKE:   /* only ends chat_task's resting wait */
+    case CMD_WAKE:
+        if (idle_closed && !s_connected && s_auto_next_us == INT64_MAX) {
+            s_auto_next_us = 0;
+            s_auto_backoff_us = AUTO_RETRY_MIN_US;
+            idle_closed = false;
+        }
         break;
 #if CONFIG_MUSE_PHOTO_NOTES
     case CMD_PHOTO:
@@ -4814,6 +4839,7 @@ static void chat_task(void *arg)
         if (t - s_conn.last_rx_us > DEAD_US) {
             drop_connection("server went quiet");
         } else if (s_turn.phase == P_IDLE && !call_busy() && !s_pending.active && !muse_options_waiting() && t - s_conn.last_use_us > IDLE_CLOSE_US) {
+            idle_closed = true;
             disconnect("idle");
             muse_chat_report(MUSE_CHAT_UNTESTED, "");
             s_auto_next_us = INT64_MAX;   /* the next turn connects */
@@ -5023,6 +5049,13 @@ extern "C" void muse_chat_turn_cancel(void)
     ++s_gen;
     post(CMD_CANCEL, gen);
     drain_out();
+}
+
+// USB power can leave the audio path awake even with the display off.
+// Let the chat task decide whether the previous session timed out.
+extern "C" void pocket_display_wake(void)
+{
+    post(CMD_WAKE, 0);
 }
 
 extern "C" void muse_chat_set_resting(bool resting)

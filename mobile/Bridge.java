@@ -62,7 +62,9 @@ public class Bridge extends Service {
  boolean allow(String p){return checkSelfPermission(p)==0;}
  public IBinder onBind(Intent i){return null;}
  public void onCreate(){
-  super.onCreate();keys=new RemoteKeys(this,h,this::enqueue);active=this;prefs=getSharedPreferences("settings",0);
+  super.onCreate();
+  relay.trace=line->android.util.Log.i("PocketRelay",line);
+  keys=new RemoteKeys(this,h,this::enqueue);active=this;prefs=getSharedPreferences("settings",0);
   adapter=getSystemService(BluetoothManager.class).getAdapter();lm=getSystemService(LocationManager.class);
   getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("bridge","裝置同步",NotificationManager.IMPORTANCE_LOW));
  }
@@ -266,7 +268,7 @@ public class Bridge extends Service {
     if(g!=gatt||!sending)return;h.removeCallbacks(timeout);sending=false;
     if(code!=0){retry("終端未接受資料 ("+code+")");return;}
     delays.reset();
-    boolean ordinary=inFlight==null;relay.done(inFlight);inFlight=null;
+    boolean ordinary=inFlight==null;relay.delivered(inFlight);relay.done(inFlight);inFlight=null;
     if(ordinary&&messages.isEmpty())report("送達終端   "+LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
     if(!frames.isEmpty()||!ordinary)h.post(Bridge.this::pump);else h.postDelayed(Bridge.this::pump,130);
   });}

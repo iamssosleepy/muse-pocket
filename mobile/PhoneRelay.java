@@ -13,6 +13,8 @@ final class PhoneRelay {
  final Consumer<Runnable> main;
  final Consumer<byte[]> send;
  final Consumer<Boolean> priority;
+ // Diagnostic events are local and deliberately omit URLs, exception text and payloads.
+ Consumer<String> trace=line->{};
  final Pipe[] pipes=new Pipe[3];
  final ExecutorService pool=Executors.newFixedThreadPool(6);
  final Semaphore pending=new Semaphore(20);
@@ -27,6 +29,12 @@ final class PhoneRelay {
  static int word(byte[] a,int index){return (a[index]&255)|((a[index+1]&255)<<8);}
  void start(){enabled=true;send.accept(pack('H',0,1,0,null,0));}
  void done(byte[] data){if(data!=null&&data[2]=='D')pending.release();}
+ void delivered(byte[] data){
+  if(data==null||data.length<8||data[2]!='D'||word(data,6)!=0)return;
+  int index=data[3]&255;
+  Pipe p=index<pipes.length?pipes[index]:null;
+  if(p!=null&&p.id==word(data,4))p.note("ble-first");
+ }
  boolean muse(){for(Pipe p:pipes)if(p!=null&&p.target==1&&p.up)return true;return false;}
  void speed(boolean now){if(now!=fast){fast=now;priority.accept(now);}}
  void remove(Pipe p,boolean signal){
@@ -48,7 +56,9 @@ final class PhoneRelay {
   }else if(p!=null&&p.id==id){
     if(a[2]=='C')remove(p,false);
     else if(a[2]=='D'){
-      if(a.length==8||seq!=(p.expected++&65535)||!p.out.offer(a))remove(p,true);
+      if(a.length==8||seq!=(p.expected++&65535)||!p.out.offer(a)){
+       p.note("ble-flow-error");remove(p,true);
+      }
     }
   }
  }
@@ -58,8 +68,14 @@ final class PhoneRelay {
   volatile boolean active=true,up;
   final Socket socket=new Socket();
   final BlockingQueue<byte[]> out=new ArrayBlockingQueue<>(16);
-  Pipe(int s,int i,int t){slot=s;id=i;target=t;}
-  void close(){active=false;try{socket.close();}catch(IOException ignored){}out.clear();out.offer(new byte[0]);}
+  final long start=System.nanoTime();
+  volatile long sent,received;
+  void note(String event){
+   trace.accept("slot="+slot+" job="+id+" event="+event+" ms="+
+       (System.nanoTime()-start)/1000000+" out="+sent+" in="+received);
+  }
+  Pipe(int s,int i,int t){slot=s;id=i;target=t;note("ble-open");}
+  void close(){active=false;note("closed");try{socket.close();}catch(IOException ignored){}out.clear();out.offer(new byte[0]);}
   void post(byte[] a){
    main.accept(()->{if(active&&pipes[slot]==this)send.accept(a);else done(a);});
   }
@@ -69,25 +85,39 @@ final class PhoneRelay {
     while(active){
      byte[] b=out.take();if(b.length<9)break;
      output.write(b,8,b.length-8);
+     sent+=b.length-8;
+     if(sent==b.length-8)note("tcp-first-write");
      post(pack('K',slot,id,word(b,6)+1,null,0));
     }
-   }catch(Exception ignored){}finally{main.accept(()->remove(this,true));}
+   }catch(Exception e){
+    if(active)note("write-"+e.getClass().getSimpleName());
+   }finally{main.accept(()->remove(this,true));}
   }
   void run(){
    try{
     if(!active)return;
     socket.setTcpNoDelay(true);
-    socket.connect(new InetSocketAddress(DEST[target],443),9500);
+    InetSocketAddress address=new InetSocketAddress(DEST[target],443);
     if(!active)return;
-    up=true;pool.execute(this::write);
+    if(address.isUnresolved()){note("dns-failed");return;}
+    note("dns-ready");
+    socket.connect(address,9500);
+    if(!active)return;
+    up=true;note("tcp-ready");pool.execute(this::write);
     InputStream input=socket.getInputStream();
     int seq=0;byte[] b=new byte[BLOCK];
     while(active){
-     int n=input.read(b);if(n<0)break;if(n==0)continue;
-     if(!pending.tryAcquire(15,TimeUnit.SECONDS))break;
+     int n=input.read(b);
+     if(n<0){if(active)note("tcp-eof");break;}
+     if(n==0)continue;
+     received+=n;
+     if(received==n)note("tcp-first-read");
+     if(!pending.tryAcquire(15,TimeUnit.SECONDS)){note("ble-backpressure");break;}
      post(pack('D',slot,id,seq++,b,n));
     }
-   }catch(Exception ignored){}finally{main.accept(()->remove(this,true));}
+   }catch(Exception e){
+    if(active)note((up?"read-":"connect-")+e.getClass().getSimpleName());
+   }finally{main.accept(()->remove(this,true));}
   }
  }
 }
