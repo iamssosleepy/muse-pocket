@@ -1146,14 +1146,77 @@ static void build_button_icons(lv_obj_t *face)
     lv_obj_align(s_aux_icon, a->align, a->x, a->y);
 }
 
+/* The synced portrait has no landmarks. Keep the effects outside its features. */
+static lv_obj_t *motes[7];
+static atomic_uint reactions;
+static uint32_t touched_at, motion_tick;
+static bool burst, double_tap;
+unsigned pocket_reactions(void){return atomic_load(&reactions);}
+void pocket_react(void){
+    uint32_t now=lv_tick_get();
+    double_tap=burst && now-touched_at<420;
+    touched_at=now;burst=true;
+    atomic_fetch_add(&reactions,1);
+    muse_state_make_happy();
+#if CONFIG_MUSE_AVATAR_SYNC
+    s_avatar_reaction_start=(float)esp_timer_get_time()/1e6f;
+#endif
+}
+static void motion_build(lv_obj_t *face){
+    for(int i=0;i<7;i++){
+        lv_obj_t *o=motes[i]=lv_obj_create(face);
+        lv_obj_remove_style_all(o);
+        lv_obj_remove_flag(o,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_style_radius(o,LV_RADIUS_CIRCLE,0);
+        lv_obj_add_flag(o,LV_OBJ_FLAG_HIDDEN);
+    }
+}
+static void motion_frame(const muse_pose_t *p){
+    if(!motes[0])return;
+    uint32_t now=lv_tick_get(),age=now-touched_at;
+    if(age>=900||p->mode!=MUSE_MODE_IDLE)burst=false;
+    bool think=p->mode==MUSE_MODE_THINKING||p->working>0;
+    bool listen=p->mode==MUSE_MODE_LISTENING;
+    bool speak=p->mode==MUSE_MODE_SPEAKING;
+    bool play=burst&&!think;
+    static bool visible;
+    if((!play&&!think&&!listen&&!speak)||lv_obj_has_flag(s_canvas,LV_OBJ_FLAG_HIDDEN)){
+        if(visible)for(int i=0;i<7;i++)lv_obj_add_flag(motes[i],LV_OBJ_FLAG_HIDDEN);
+        visible=false;return;
+    }
+    if(visible&&now-motion_tick<50)return;
+    motion_tick=now;visible=true;
+    for(int i=0;i<7;i++){
+        lv_obj_t *o=motes[i];
+        if(think&&(i<2||i>4)){lv_obj_add_flag(o,LV_OBJ_FLAG_HIDDEN);continue;}
+        int x=(i-3)*14,y=-110,w=8,h=8,alpha=245;
+        uint32_t color=listen?0x70f2c2:0xc2a3ff;
+        if(play){
+            float t=age/900.f,angle=(i-3)*.39f;
+            float r=98+68*(1-(1-t)*(1-t));
+            x=(int)(r*sinf(angle));y=-17-(int)(r*cosf(angle));
+            w=h=5+((i%3)*2)+(double_tap?4:0);
+            alpha=(int)(255*(1-t*t));
+            color=double_tap?(i%2?0xff8daf:0xffcc82):(i%2?0x79ffce:0xc5a3ff);
+        }else if(think){
+            float wave=.5f+.5f*sinf((now%1200)*.005236f-i*1.3f);
+            y-=(int)(wave*9);alpha=100+(int)(wave*150);
+        }else{
+            float envelope=1.f-.17f*abs(i-3);
+            float level=fminf(1.f,fmaxf(0.f,p->level));
+            h=6+(int)((4+24*level)*envelope*(.7f+.3f*sinf((now%1000)*.012566f+i)));
+        }
+        lv_obj_set_size(o,w,h);lv_obj_align(o,LV_ALIGN_CENTER,x,y);
+        lv_obj_set_style_bg_color(o,lv_color_hex(color),0);
+        lv_obj_set_style_bg_opa(o,alpha,0);
+        lv_obj_remove_flag(o,LV_OBJ_FLAG_HIDDEN);
+    }
+}
 static void on_canvas_clicked(lv_event_t *e)
 {
     (void)e;
     if (!s_volume_swipe.claimed) {
-        muse_state_make_happy();
-#if CONFIG_MUSE_AVATAR_SYNC
-        s_avatar_reaction_start=(float)esp_timer_get_time()/1e6f;
-#endif
+        pocket_react();
     }
 }
 
@@ -2473,6 +2536,7 @@ static void build_screen(void)
     s_muse_y = s_big_y;
     lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s_canvas, on_canvas_clicked, LV_EVENT_CLICKED, NULL);
+    if(!s_home)motion_build(face);
     if (muse_board->touch && muse_board->audio_init && !s_home) {   /* not on the v1.0 home: see build_screen's face */
         lv_obj_add_event_cb(s_canvas, on_volume_swipe, LV_EVENT_ALL, NULL);
     }
@@ -4633,6 +4697,7 @@ static void frame_tick_body(void)
         .happy = muse_state_happiness(),
         .working = muse_voice_call_view() == MUSE_VOICE_VIEW_WORKING ? 1.0f : 0,
     };
+    motion_frame(&pose);
     bool render_builtin = true;
 #if CONFIG_MUSE_PIXEL_AVATAR
     bool pixel_drawn=false;
@@ -4716,6 +4781,12 @@ static void frame_tick_body(void)
 #endif
         int breath=!video_frame && pose.mode==MUSE_MODE_IDLE?(int)((sinf(now*1.9634954f)+1.0f)*6):0;
         muse_avatar_transform_t transform={1000-(int)(bounce*30)-voice,1000-(int)(bounce*100)-voice-breath,-(int)(bounce*5),filter};
+        if(!video_frame&&pose.mode==MUSE_MODE_LISTENING){
+            transform.offset_y=-4;
+            transform.zoom_x-=14;transform.zoom_y-=14;
+        }else if(!video_frame&&pose.mode==MUSE_MODE_THINKING){
+            transform.offset_y=(int)(3*sinf(now*3.14f));
+        }
         if(transform.zoom_y<900)transform.zoom_y=900;
         if (!s_avatar_visible || personal->revision != s_avatar_revision ||
             s_canvas_px*transform.zoom_x/1000!=s_canvas_px*s_avatar_transform.zoom_x/1000 ||

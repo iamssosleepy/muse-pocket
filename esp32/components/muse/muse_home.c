@@ -928,6 +928,10 @@ static lv_obj_t *pocket_face;
 static lv_obj_t *panel,*badge,*badgeText,*title,*linep[7],*tabs[4],*ring;
 static lv_font_t pkfont;
 static int tab,idx;
+static int briefDay;
+static bool checkMorning;
+extern void pocket_react(void);
+extern unsigned pocket_reactions(void);
 static atomic_bool dock;
 static atomic_int remote_ack;
 static lv_obj_t *keys[4],*keypic[4];
@@ -1113,7 +1117,7 @@ void pocket_report(void){
  xSemaphoreTake(pklock,portMAX_DELAY);
  expire_notes(pktime());
  muse_ble_status_t bs;muse_ble_status(&bs);
- printf("@desk radio=%d secure=%d weather=%d days=%d mobile=%d events=%d notes=%d ble=%d page=%d firstwd=%d eco=%d level=%d idle=%d asleep=%d usb=%d unread=%d dock=%d key=%d\n",bs.state,bs.secure,pk->wx,pk->updated?7:0,pk->mobile,pk->items,pk->notes,muse_settings_ble_on(),panel?tab+1:0,pk->updated?pk->days[0].wd:7,pocket_eco(),pocket_level(),pocket_timeout(),muse_state_asleep(),muse_state_power().usb,unread_count(pk->unread),(int)dock,(int)keyLight);
+ printf("@desk radio=%d secure=%d weather=%d days=%d mobile=%d events=%d notes=%d ble=%d page=%d firstwd=%d eco=%d level=%d idle=%d asleep=%d usb=%d unread=%d dock=%d key=%d taps=%u\n",bs.state,bs.secure,pk->wx,pk->updated?7:0,pk->mobile,pk->items,pk->notes,muse_settings_ble_on(),panel?tab+1:0,pk->updated?pk->days[0].wd:7,pocket_eco(),pocket_level(),pocket_timeout(),muse_state_asleep(),muse_state_power().usb,unread_count(pk->unread),(int)dock,(int)keyLight,pocket_reactions());
  xSemaphoreGive(pklock);fflush(stdout);
 }
 void force_weather(void){if(pk&&xSemaphoreTake(pklock,pdMS_TO_TICKS(100))){nextFetch=0;xSemaphoreGive(pklock);}}
@@ -1427,6 +1431,7 @@ static void extra_render(void){
 }
 
 static void pkclose(void){
+ checkMorning=false;
  if(panel)extra_leave();
  dock=false;
  if(panel){lv_obj_delete(panel);panel=NULL;}
@@ -1443,7 +1448,9 @@ static void pkact(lv_event_t *e){
     return;
  }
  if(k<4&&k!=0)dock=false;
- if(k==4)idx++;
+ if(k==4&&(tab==0||tab==6)){
+    dock=false;dockDismissed=true;tab=tab==0?6:0;idx=0;
+ }else if(k==4)idx++;
  else {tab=k;idx=0;seekUnread=k==2;showing=0;}
  muse_state_poke();
 }
@@ -1512,7 +1519,9 @@ static void pkopen(int page){
 }
 static void pkbutton(lv_event_t *e){
  muse_state_poke();
- pkopen(lv_event_get_current_target(e)==inboxBtn?2:0);
+ bool inbox=lv_event_get_current_target(e)==inboxBtn;
+ pkopen(inbox?2:0);
+ checkMorning=panel&&!inbox;
 }
 #include "muse_chat.h"
 extern bool pocket_observing(void);
@@ -1533,6 +1542,9 @@ static void pk_health(void){
  xSemaphoreGive(pklock);
  pocket_health(flags,status.state,(pct>=0&&pct<=100)?pct:255,unread,weather,items);
 }
+static bool brief_due(bool timed,int hour,int day,int shown){
+ return timed&&hour>=6&&hour<11&&day!=shown;
+}
 static void pkupdate(lv_timer_t *t){
  pk_health();
  (void)t;
@@ -1540,7 +1552,9 @@ static void pkupdate(lv_timer_t *t){
  muse_ble_status_t bluetooth;muse_ble_status(&bluetooth);
  if(bluetooth.passkey||!pocket_visible()||muse_state_asleep()||muse_state_mode(NULL)!=MUSE_MODE_IDLE||lv_obj_has_flag(pocket_face,LV_OBJ_FLAG_HIDDEN))pkclose();
  int cmd=atomic_exchange(&request_page,0);
- if(cmd==5)pkclose();else if(cmd>0&&cmd<=4){extra_leave();pkopen(cmd-1);}
+ if(cmd==8){extra_leave();pkopen(6);dock=false;}
+ else if(cmd==9&&!panel&&pocket_visible()&&!muse_state_asleep())pocket_react();
+ else if(cmd==5)pkclose();else if(cmd>0&&cmd<=4){extra_leave();pkopen(cmd-1);}
  else if(cmd==6||cmd==7){pkopen(cmd-2);if(panel)extra_press(cmd+4);}
  bool hide=bluetooth.passkey||!pocket_visible()||muse_state_mode(NULL)!=MUSE_MODE_IDLE;
  lv_obj_set_flag(badge,LV_OBJ_FLAG_HIDDEN,hide);
@@ -1603,6 +1617,13 @@ static void pkupdate(lv_timer_t *t){
     pk->items=0;pk->calendar=0;memset(pk->event,0,sizeof(pk->event));
  }
  if(!panel){xSemaphoreGive(pklock);return;}
+ if(checkMorning){
+    checkMorning=false;
+    if(tab==0&&brief_due(timed,tm.tm_hour,day,briefDay)){
+       tab=6;briefDay=day;
+       for(int j=0;j<4;j++)lv_obj_set_flag(keys[j],LV_OBJ_FLAG_HIDDEN,true);
+    }
+ }
  for(int i=0;i<4;i++){
     lv_obj_set_style_bg_color(tabs[i],lv_color_hex(i==tab?COLOR_ACCENT:COLOR_CARD),0);
     ink(tabimg[i],i==tab?0x110b20:0xd8cbff);
@@ -1613,7 +1634,13 @@ static void pkupdate(lv_timer_t *t){
  if(tab>=2&&count)idx%=count;else idx=0;
  lv_obj_align(title,LV_ALIGN_TOP_MID,20,44);
  lv_obj_align(headsym,LV_ALIGN_TOP_MID,-43,42);
- if(!tab){
+ if(tab==6){
+    market_load();
+    lv_image_set_src(headsym,&img_sun);ink(headsym,0xffcb77);
+    lv_obj_align(headsym,LV_ALIGN_TOP_MID,-82,41);
+    if(timed)snprintf(buf,sizeof(buf),"%s  %02d/%02d",pkWeek[tm.tm_wday],tm.tm_mon+1,tm.tm_mday);
+    set_label(title,timed?buf:"-- / --");
+ }else if(!tab){
     muse_power_t pw=muse_state_power();int pct=pw.battery_pct;
     lv_arc_set_value(ring,pct<0?0:pct);
     uint32_t tone=pct<20?0xff9559:COLOR_OK;
@@ -1664,6 +1691,16 @@ static void pkupdate(lv_timer_t *t){
     int x=0,w=330,h=32;uint32_t tone=COLOR_TEXT;
     const lv_image_dsc_t *ic=NULL;int gx=0,gy=y-2;uint32_t gc=0xcdb7ff;
     if(row){
+       if(i==6){
+          lv_obj_t *fx[]={a,datelab[i],b};
+          int widths[]={54,60,60},centers[]={-143,-85,134};
+          for(int j=0;j<3;j++){
+             lv_obj_set_size(fx[j],widths[j],32);
+             lv_obj_align(fx[j],LV_ALIGN_TOP_MID,centers[j],84+i*34);
+          }
+          lv_obj_set_style_text_color(datelab[i],lv_color_hex(0xb3a6d4),0);
+          lv_obj_set_style_text_align(b,LV_TEXT_ALIGN_RIGHT,0);
+       }
        forecast_day d=pk->days[i];
        y=84+i*34;
        lv_obj_set_style_text_color(a,lv_color_hex(!i&&fresh?COLOR_OK:COLOR_TEXT),0);
@@ -1678,12 +1715,56 @@ static void pkupdate(lv_timer_t *t){
        snprintf(buf,sizeof(buf),"%d",d.hi);set_label(hotlab[i],buf);
        tone=0xaac6ff;x=4;w=40;snprintf(buf,sizeof(buf),"%d",d.lo);
     }else if(!tab){
-       if(i==0&&timed){snprintf(buf,sizeof(buf),"%s   %02d / %02d",pkWeek[tm.tm_wday],tm.tm_mon+1,tm.tm_mday);tone=0xcab7fa;y=81;}
+       if(i==0&&timed){ic=&img_sun;gx=-108;gy=78;gc=0xffcb77;snprintf(buf,sizeof(buf),"%s   %02d / %02d",pkWeek[tm.tm_wday],tm.tm_mon+1,tm.tm_mday);tone=0xcab7fa;y=81;}
        if(i==1&&pk->updated){
           forecast_day d=pk->days[0];ic=sky(d.code);gx=-107;gy=218;gc=d.code<=2?0xffce76:0xc3b4ff;
           x=22;y=220;snprintf(buf,sizeof(buf),"%d~%d°    %d%%",d.lo,d.hi,d.rain);
        }
 
+    }else if(tab==6){
+       if(i==0){
+          y=87;gy=y-2;gx=-129;x=18;w=268;
+          int d=0;
+          while(d<7&&(!timed||!pk->updated||pk->days[d].mm!=tm.tm_mon+1||pk->days[d].dd!=tm.tm_mday))d++;
+          if(d<7){
+             forecast_day f=pk->days[d];ic=sky(f.code);gc=f.code<=2?0xffcd73:0xcbb9ff;
+             snprintf(buf,sizeof(buf),"%d ~ %d°    %d%%%s",f.lo,f.hi,f.rain,now-pk->updated>7200?" !":"");
+          }else{ic=&img_cloud;strcpy(buf,"--");}
+       }else if(i==1){
+          y=129;gy=127;gx=-96;x=-53;w=52;ic=&img_cal;
+          snprintf(buf,sizeof(buf),"%d",pk->items);if(!pk->calendar)strcpy(buf,"--");
+       }else if(i==2){
+          y=129;gy=127;gx=45;x=90;w=52;ic=&img_bell;gc=COLOR_OK;
+          snprintf(buf,sizeof(buf),"%d",unread);
+       }else if(i==3||i==5){
+          y=i==3?169:235;tone=0xbca8ed;
+          lv_obj_set_style_text_font(l,&lv_font_montserrat_20,0);
+          int date=i==3?market.day:market.fxday;
+          bool err=i==3?market.index_error:market.fx_error;
+          snprintf(buf,sizeof(buf),"%s    %02d/%02d%s",i==3?"TAIEX":"TWD",date/100%100,date%100,err?" !":"");
+          if(!date)snprintf(buf,sizeof(buf),"%s   %s",i==3?"TAIEX":"TWD",err?"!":"...");
+       }else if(i==4){
+          y=196;
+          if(market.day){
+             tone=market.points>0?0xff849c:market.points<0?COLOR_OK:COLOR_TEXT;
+             snprintf(buf,sizeof(buf),"%.2f    %+.2f%%",market.index,market.pct);
+          }else strcpy(buf,"--");
+       }else{
+          lv_obj_t *fx[]={a,datelab[i],b};
+          double rates[]={market.usd,market.jpy,market.cny};
+          const char *codes[]={"USD","JPY","CNY"};
+          const int precision[]={3,5,4};
+          for(int j=0;j<3;j++){
+             char cell[48];
+             snprintf(cell,sizeof(cell),"%s\n%.*f",codes[j],precision[j],rates[j]);
+             if(!market.fxday)snprintf(cell,sizeof(cell),"%s\n--",codes[j]);
+             lv_obj_set_style_text_align(fx[j],LV_TEXT_ALIGN_CENTER,0);
+             lv_obj_set_style_text_color(fx[j],lv_color_hex(COLOR_TEXT),0);
+             lv_obj_set_size(fx[j],112,56);
+             lv_obj_align(fx[j],LV_ALIGN_TOP_MID,(j-1)*116,263);
+             set_label(fx[j],cell);lv_obj_set_flag(fx[j],LV_OBJ_FLAG_HIDDEN,false);
+          }
+       }
     }else if(tab>=4){continue;}else if(tab==1){if(i==3){ic=&img_sync;gc=fetching?COLOR_OK:0xff9559;}}
     else if(i==1){
        if(count){strlcpy(buf,tab==2?pk->note[idx]:pk->event[idx],sizeof(buf));y=111;h=161;w=350;}
