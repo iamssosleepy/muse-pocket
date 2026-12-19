@@ -52,7 +52,7 @@ public class Bridge extends Service {
  String lastLocation;
  TerminalHealth health;
  long lastSync,healthAt,retryAt;
- boolean listening;
+ boolean listening,waitingForPeer;
  final BroadcastReceiver bluetoothState=new BroadcastReceiver(){
   @Override public void onReceive(Context c,Intent intent){
    if(closed||prefs.getBoolean("paused",true)||!BluetoothAdapter.ACTION_STATE_CHANGED.equals(intent.getAction()))return;
@@ -67,6 +67,7 @@ public class Bridge extends Service {
   }
  };
  String retryInfo(){
+  if(waitingForPeer)return "終端回到附近時會自動連線，也可以點重新連線。";
   long seconds=(retryAt-SystemClock.uptimeMillis()+999)/1000;
   return seconds>0?"約 "+seconds+" 秒後自動重連，也可立即重試。":"請確認兩端藍牙已開啟，並將終端靠近手機。";
  }
@@ -128,6 +129,7 @@ public class Bridge extends Service {
     lm.requestLocationUpdates(provider,900000L,1000f,listener,Looper.getMainLooper());
     locActive=true;Location last=lm.getLastKnownLocation(provider);if(last!=null)position(last);
   }catch(Exception ignored){}
+  if(waitingForPeer&&i!=null&&!"resume".equals(i.getAction()))drop();
   if(ready&&!relay.enabled){drop();delays.reset();connect();}
   else if(ready)sync();else if(gatt==null){delays.reset();h.removeCallbacks(reconnect);stopScan();connect();}
   return START_STICKY;
@@ -207,7 +209,25 @@ public class Bridge extends Service {
   if(scanner!=null)try{scanner.stopScan(scan);}catch(Exception ignored){}
   scanner=null;h.removeCallbacks(timeout);
  }
- final Runnable timeout=()->retry("等待連線逾時");
+ final Runnable timeout=()->{
+  if(gatt!=null&&!waitingForPeer&&cmd==null&&waitForPeer(gatt.getDevice()))return;
+  retry("等待連線逾時");
+ };
+ // Register with Android immediately, before the CPU can sleep through a delayed retry.
+ boolean waitForPeer(BluetoothDevice peer){
+  if(closed||waitingForPeer||!allow(BLUETOOTH_CONNECT)||!allow(BLUETOOTH_SCAN))return false;
+  try{
+   if(!TerminalPolicy.mayWait(prefs.getString("terminal",""),peer.getAddress(),
+      peer.getBondState()==BluetoothDevice.BOND_BONDED,prefs.getBoolean("paused",true),adapter.isEnabled()))return false;
+   drop();h.removeCallbacks(reconnect);
+   waitingForPeer=true;
+   gatt=peer.connectGatt(this,true,cb,BluetoothDevice.TRANSPORT_LE);
+   if(gatt==null){waitingForPeer=false;return false;}
+   report("等待終端回到附近");
+   h.postDelayed(timeout,300000L);
+   return true;
+  }catch(RuntimeException failure){return false;}
+ }
  final RetryDelay delays=new RetryDelay();
  final Runnable reconnect=()->connect();
  void retry(String reason){
@@ -219,7 +239,7 @@ public class Bridge extends Service {
   h.postDelayed(reconnect,seconds*1000L);
  }
  void drop(){
-  retryAt=0;keys.stop();
+  waitingForPeer=false;retryAt=0;keys.stop();
   ready=false;health=null;lastSync=healthAt=0;pendingKind=0;relay.clear();relay.done(inFlight);inFlight=null;
   for(byte[] a:frames)relay.done(a);frames.clear();h.removeCallbacks(normalSpeed);
   sending=false;cmd=null;messages.clear();mtu=23;calendarGeneration++;
@@ -266,8 +286,12 @@ public class Bridge extends Service {
  final BluetoothGattCallback cb=new BluetoothGattCallback(){
   public void onConnectionStateChange(BluetoothGatt g,int code,int state){h.post(()->{
     if(g!=gatt)return;
-    if(code!=0||state==BluetoothProfile.STATE_DISCONNECTED){retry("已中斷");return;}
+    if(code!=0||state==BluetoothProfile.STATE_DISCONNECTED){
+     if(!waitForPeer(g.getDevice()))retry("已中斷");
+     return;
+    }
     if(state!=BluetoothProfile.STATE_CONNECTED)return;
+    waitingForPeer=false;
     try{
      if(g.getDevice().getBondState()==BluetoothDevice.BOND_NONE){
       report("請在手機輸入終端的配對碼");

@@ -17,3 +17,7 @@ After enabling notifications with ATT MTU ≥ 243, Android writes `E3 50 48 01 0
 The status packet excludes titles, message text, coordinates, credentials and VM identifiers. A phone TCP connection alone never sets Muse reachable. The Android client discards status on disconnect.
 
 The text commands `pocket=R15`, `pocket=R30`, and `pocket=R60` apply per-card retention in minutes, using monotonic time. `pocket=Xn` clears only notification cards on 1.7. Legacy firmware interprets Xn as a full Pocket cache reset, so the client follows it with a fresh sync. The phone re-applies retention after connecting.
+
+## Reconnect
+
+Initial pairing uses a direct GATT connection. For a previously selected bonded peer, request Android auto-connect immediately after loss. A five-minute uptime watchdog falls back to bounded retries. Manual reconnect cancels the pending GATT client. Stopping the service closes the client. Background scheduling and system restrictions can affect the observed delay. See [Android BLE background connections](https://developer.android.com/develop/connectivity/bluetooth/ble/background) and [Handler uptime scheduling](https://developer.android.com/reference/android/os/Handler#postDelayed(java.lang.Runnable,long)).

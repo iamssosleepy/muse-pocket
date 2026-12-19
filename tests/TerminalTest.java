@@ -10,6 +10,10 @@ public final class TerminalTest {
    check(!TerminalPolicy.compatible(n));
   check(!TerminalPolicy.matches(null,null)&&!TerminalPolicy.matches("",""));
   check(!TerminalPolicy.matches("A","B")&&TerminalPolicy.matches("A","A"));
+  for(int bits=0;bits<16;bits++){
+   boolean mayWait=TerminalPolicy.mayWait("A",(bits&1)>0?"A":"B",(bits&2)>0,(bits&4)>0,(bits&8)>0);
+   check(mayWait==(bits==11));
+  }
   check(Set.of(TerminalPolicy.PRIVATE).equals(Set.of("loc","notify","cal","detail")));
   ArrayList<byte[]> packets=new ArrayList<>();
   PhoneRelay relay=new PhoneRelay(Runnable::run,packets::add,b->{});
