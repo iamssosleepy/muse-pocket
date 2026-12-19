@@ -1,4 +1,8 @@
-# Muse Pocket 1.8.0 預覽版
+# Muse Pocket 1.8.1 預覽版
+
+Android 1.8.1 搭配終端韌體 1.8.0，已更新終端者不用重刷。
+
+若藍牙已連接、終端有網路但 Muse 顯示連線失敗，點「重試連線」，再手動開啟配對時使用的 Muse 或分身，保持前景約一分鐘。手機會在第 8、30、60 秒檢查，仍失敗才要求終端測試連線。連上或藍牙斷線就取消。這項操作不會代選帳號、錄音或傳送訊息。若服務持續拒絕喚醒，請先確認原帳號在 Muse 內可用。
 
 1.8 加入台股加權指數、美元／日圓／人民幣兌新台幣每日參考匯率和終端本機語音備忘錄。
 
@@ -7,7 +11,7 @@
 Waveshare ESP32-S3-Touch-AMOLED-1.75C（SKU 33691，32 MiB）與 Android 12 以上手機的私人版本。沿用已配對的 Muse，按住說話、放開送出。支援手機藍牙網路中繼、Gemini 朗讀和本機中文備援、七天天氣、行程、通知、省電錶盤、USB 充電桌面、音樂遙控與尋找手機。
 
 - [操作與權限](docs/使用說明.md) · [實機驗證](docs/驗證紀錄.md) · [編譯](Build.md)
-- [下載預覽版](https://github.com/iamssosleepy/muse-pocket/releases/tag/v1.8.0)。保留原廠備份、簽章私鑰和帳號金鑰於本機。韌體只含應用分區，無法單獨還原整台終端。
+- [下載預覽版](https://github.com/iamssosleepy/muse-pocket/releases/tag/v1.8.1)。保留原廠備份、簽章私鑰和帳號金鑰於本機。韌體只含應用分區，無法單獨還原整台終端。
 - 搜尋清單只列出名稱符合 `MuseGadget-XXXXXX` 的裝置，連線使用已選擇的藍牙位址。配對時請核對終端上的六位數字。
 - 在專案根目錄執行 `bash android.sh`。macOS 需 JDK 17、Android SDK 36 及 Build Tools 36.0.0。未提供原簽章時會建立新簽章，無法直接更新既有 App。
 - 韌體以 Meta SDK 為基底，已把語音、雲端與日常功能合併至同一份 esp32 目錄。連結設定由 main/CMakeLists.txt 載入，使用 ESP-IDF 的 TCP loopback。保留 TLS 憑證驗證。

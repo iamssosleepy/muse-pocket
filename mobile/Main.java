@@ -90,6 +90,13 @@ public class Main extends Activity {
   if(req==10){if(ok(BLUETOOTH_CONNECT)&&ok(BLUETOOTH_SCAN))start();else notice("需要附近裝置權限");}
   else if(req==11||req==12){boolean ok=grants.length>0&&grants[0]==0;controls.get(req==11?"loc":"cal").setChecked(ok);if(ok&&Bridge.connected())start();}
  }
+ LinearLayout recovery;
+ void recoverMuse(){
+  Bridge b=Bridge.active;
+  if(b==null||!b.canRetry())return;
+  b.retryMuse();
+  notice("請切到配對時使用的 Muse 或分身。一分鐘內最多重試三次，連上就停止。");
+ }
  void notice(String msg){Toast.makeText(this,msg,Toast.LENGTH_LONG).show();}
  void retention(){
   int[] choices={15,30,60};
@@ -147,6 +154,7 @@ public class Main extends Activity {
   swap.setVisibility(chosen?View.VISIBLE:View.GONE);
   label.setText(prefs.getString("label","尚未指定終端"));
   state.setText(chosen?Bridge.status:"選擇你的終端");state.setTextColor(live?mint:violet);
+  recovery.setVisibility(live&&Bridge.active.canRetry()?View.VISIBLE:View.GONE);
   info.setText(!chosen?"讓終端亮屏並靠近手機，再選擇名稱。首次配對需核對六位數字。":live?(Bridge.active.health!=null?Bridge.active.health.brief():Bridge.network()+(Bridge.active.relay.enabled?" · 等待終端回報":" · 點重新連線恢復中繼")):!granted?"請允許附近裝置。若已授權，請確認開啟的是主設定檔的 App。":Bridge.status.contains("配對碼")?"點開手機的藍牙配對通知，輸入終端顯示的六位數字。":busy?Bridge.active.retryInfo():"請保持終端亮屏。按下連接後，依提示輸入終端顯示的配對碼。");
   auth.setText(enabled?"已允許":"前往設定");
   connect.setText(!chosen?"搜尋終端":live?(Bridge.active.relay.enabled?"立即同步":"重新連線"):busy?"重新連線":"連接終端");
@@ -183,6 +191,9 @@ public class Main extends Activity {
   connect=action(actions,"連接終端",violet,bg,1.35f,v->start());
   test=action(actions,"測試卡片",card,white,1.15f,v->{if(Bridge.example())notice("測試卡片已排入傳送");else notice("請先連接終端");});
   stop=action(actions,"停止",card,0xffffacbd,.75f,v->{prefs.edit().putBoolean("paused",true).apply();stopService(new Intent(this,Bridge.class));});
+  recovery=strip(body,48,10);
+  recovery.setVisibility(View.GONE);
+  action(recovery,"重試連線",card,mint,1f,v->recoverMuse());
   LinearLayout tools=strip(body,48,10);
   swap=action(tools,"更換終端",card,violet,1f,v->choose());
   action(tools,"連線診斷",card,mint,1f,v->diagnose());

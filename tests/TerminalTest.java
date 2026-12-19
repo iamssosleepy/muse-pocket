@@ -35,6 +35,7 @@ public final class TerminalTest {
    frame[4]=(byte)i;frame[5]=(byte)state;
    t=TerminalHealth.parse(frame);
    check(t.details().contains("已連線")==(state==4));
+   check(t.canRetry()==(state==5&&(i&160)!=0));
   }
   System.out.println("PASS device selection, handshake, 1536 status combinations, malformed input");
  }

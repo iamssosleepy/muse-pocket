@@ -183,11 +183,33 @@ public class Bridge extends Service {
   if(s.length()>240)s=s.substring(0,240);
   messages.add(s);pump();
  }
+ boolean canRetry(){return ready&&!closed&&health!=null&&health.canRetry();}
+ long probeUntil;
+ final Runnable probe=()->{
+  if(!canRetry())return;
+  probeUntil=SystemClock.elapsedRealtime()+4000;
+  pump();
+ };
+ void retryMuse(){
+  cancelProbe();
+  if(!canRetry())return;
+  h.postDelayed(probe,8000);
+  h.postDelayed(probe,30000);
+  h.postDelayed(probe,60000);
+ }
+ void cancelProbe(){h.removeCallbacks(probe);probeUntil=0;}
  void pump(){
-  if(!ready||sending||(messages.isEmpty()&&frames.isEmpty()))return;
+  if(!ready||sending)return;
+  boolean check=probeUntil>SystemClock.elapsedRealtime()&&canRetry();
+  if(!check&&messages.isEmpty()&&frames.isEmpty())return;
   byte[] data;
   inFlight=messages.isEmpty()||frames.isEmpty()||frames.peek()[2]!='D'?frames.poll():null;
-  if(inFlight!=null){data=inFlight;}else{
+  if(inFlight!=null){data=inFlight;}
+  else if(check){
+   probeUntil=0;
+   pendingKind='!';
+   data="hatch.test".getBytes(StandardCharsets.US_ASCII);
+  }else{
   String m=messages.removeFirst();pendingKind=m.charAt(0);int limit=Math.min(186,mtu-11);
   while(m.getBytes(StandardCharsets.UTF_8).length>limit)m=m.substring(0,m.offsetByCodePoints(m.length(),-1));
   data=("pocket="+m).getBytes(StandardCharsets.UTF_8);}
@@ -239,6 +261,7 @@ public class Bridge extends Service {
   h.postDelayed(reconnect,seconds*1000L);
  }
  void drop(){
+  cancelProbe();
   waitingForPeer=false;retryAt=0;keys.stop();
   ready=false;health=null;lastSync=healthAt=0;pendingKind=0;relay.clear();relay.done(inFlight);inFlight=null;
   for(byte[] a:frames)relay.done(a);frames.clear();h.removeCallbacks(normalSpeed);
@@ -338,6 +361,10 @@ public class Bridge extends Service {
       if(data.length==10&&data[2]=='S'){
         TerminalHealth next=TerminalHealth.parse(data);
         if(next!=null){
+          if(!next.canRetry()){
+           probeUntil=0;
+           if(next.state!=3)cancelProbe();
+          }
           health=next;healthAt=SystemClock.elapsedRealtime();
           android.util.Log.i("PocketHealth","state="+next.state+" wifi="+next.has(32)+" viaPhone="+next.has(64)+" mobileWeather="+next.has(2)+" forecast="+next.weather);
         }
@@ -351,7 +378,7 @@ public class Bridge extends Service {
     delays.reset();
     boolean ordinary=inFlight==null;relay.delivered(inFlight);relay.done(inFlight);inFlight=null;
     if(ordinary&&pendingKind=='T')lastSync=SystemClock.elapsedRealtime();
-    boolean synced=ordinary&&pendingKind!='K';pendingKind=0;
+    boolean synced=ordinary&&pendingKind!='K'&&pendingKind!='!';pendingKind=0;
     if(synced&&messages.isEmpty())report("送達終端   "+LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
     if(!frames.isEmpty()||!ordinary)h.post(Bridge.this::pump);else h.postDelayed(Bridge.this::pump,130);
   });}

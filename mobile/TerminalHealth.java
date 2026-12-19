@@ -14,6 +14,7 @@ final class TerminalHealth {
   return t;
  }
  boolean has(int mask){return (flags&mask)!=0;}
+ boolean canRetry(){return state==5&&(has(32)||has(128));}
  String route(){
   if(state==4)return has(64)?"手機中繼":"Wi-Fi 直連";
   return has(128)?"手機中繼待命":has(32)?"Wi-Fi 可用":"等待網路";
@@ -24,6 +25,6 @@ final class TerminalHealth {
   String forecast=has(4)?weather==2?"上次預報，更新失敗":"七天預報":weather==2?"下載失敗":"等待預報";
   return "Muse　"+STATES[state]+"\n網路　"+route()+"\n電源　"+power()+(has(8)?" · 熄屏":"")+
     "\n天氣　"+(has(2)?"手機定位":"淡水預設")+" · "+forecast+"\n行程　"+items+" 筆　　未讀　"+unread+" 則"+
-    (state==2?"\n\n終端閒置後會暫停 Muse 連線，喚醒即可重連。":state==5?"\n\n請確認網路可用，稍後再喚醒終端。":"");
+    (state==2?"\n\n終端閒置後會暫停 Muse 連線，喚醒即可重連。":state==5?"\n\n點「重試連線」後，請手動開啟與終端配對的 Muse 或分身，保持前景約一分鐘。":"");
  }
 }
