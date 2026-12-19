@@ -1082,6 +1082,8 @@ static void check_sleep(void)
     /* A vibration pattern plays: it vetoes sleep until it ends. */
     if (mg_ble_haptic_busy()) return;
 #endif
+    extern bool pocket_docked(void);
+    if(pocket_docked() && muse_state_power().usb && !pocket_eco())return;
     int after = pocket_timeout();
     float mode_t;
     muse_mode_t mode = muse_state_mode(&mode_t);

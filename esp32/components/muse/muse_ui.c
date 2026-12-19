@@ -3507,6 +3507,8 @@ static bool update_sleep(void)
                 target = s_preview_brightness;
             }
         }
+        extern bool pocket_docked(void);
+        if(pocket_docked()&&target>18&&muse_state_idle_secs()>=12)target=18;
         apply_brightness(target);
     }
     return s_dark;

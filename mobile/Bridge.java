@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 
 public class Bridge extends Service {
+ private RemoteKeys keys;
  static volatile Bridge active;
  static volatile String status="尚未連線";
  static final String DEVICE="MuseGadget-CAD4B4";
@@ -61,7 +62,7 @@ public class Bridge extends Service {
  boolean allow(String p){return checkSelfPermission(p)==0;}
  public IBinder onBind(Intent i){return null;}
  public void onCreate(){
-  super.onCreate();active=this;prefs=getSharedPreferences("settings",0);
+  super.onCreate();keys=new RemoteKeys(this,h,this::enqueue);active=this;prefs=getSharedPreferences("settings",0);
   adapter=getSystemService(BluetoothManager.class).getAdapter();lm=getSystemService(LocationManager.class);
   getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("bridge","裝置同步",NotificationManager.IMPORTANCE_LOW));
  }
@@ -172,6 +173,7 @@ public class Bridge extends Service {
   h.postDelayed(reconnect,seconds*1000L);
  }
  void drop(){
+  keys.stop();
   ready=false;relay.clear();relay.done(inFlight);inFlight=null;
   for(byte[] a:frames)relay.done(a);frames.clear();h.removeCallbacks(normalSpeed);
   sending=false;cmd=null;messages.clear();mtu=23;calendarGeneration++;
@@ -255,7 +257,10 @@ public class Bridge extends Service {
     byte[] value=c.getValue();if(value!=null)onCharacteristicChanged(g,c,value.clone());
   }
   public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] data){h.post(()->{
-    if(g==gatt&&STATUS.equals(c.getUuid()))relay.receive(data);
+    if(g==gatt&&ready&&STATUS.equals(c.getUuid())){
+      if(data.length==8&&data[2]=='K')keys.receive(data);
+      else relay.receive(data);
+    }
   });}
   public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic c,int code){h.post(()->{
     if(g!=gatt||!sending)return;h.removeCallbacks(timeout);sending=false;

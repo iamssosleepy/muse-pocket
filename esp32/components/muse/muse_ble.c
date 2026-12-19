@@ -638,6 +638,14 @@ void phone_report(void){
  printf("@relay ready=%d wifi=%d use=%d chat=%d open=%u tls=%u tx=%u rx=%u err=%u\n",phone_path(),muse_wifi_connected(),phone_route(),(int)relayChat,(unsigned)relayOpen,(unsigned)relayTls,(unsigned)relayTx,(unsigned)relayRx,(unsigned)relayErr);fflush(stdout);
 }
 
+bool pocket_key(unsigned key){
+ if(key<1||key>4||!phone_path())return false;
+ uint16_t link=s_conn;
+ uint8_t data[]={0xe3,0x50,'K',key,1,0,0,0};
+ struct os_mbuf *om=ble_hs_mbuf_from_flat(data,sizeof(data));
+ return om && ble_gatts_notify_custom(link,s_status_handle,om)==0;
+}
+
 
 /* The connection a write came on is still the one up, with its bond. */
 static bool link_current(unsigned from)

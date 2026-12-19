@@ -74,7 +74,7 @@ static void send_pcm(unsigned generation,const int16_t *src,int n){
 #include "nvs.h"
 #include <stdio.h>
 #include <stdlib.h>
-static atomic_int cloud_last, cloud_ok, cloud_kind;
+static atomic_int cloud_last, cloud_ok, cloud_kind, first_pcm_ms, body_ms, prefix_frames;
 static int64_t retry_after;
 static bool use_cloud;
 static void wipe_buf(void *p,size_t n){volatile unsigned char *b=p;while(n--)*b++=0;}
@@ -91,7 +91,7 @@ void tw_install(const char *p){
     printf("@cloud provision=%d\n",ok);fflush(stdout);
 }
 void tw_report(void){
-    printf("@cloud kind=%d status=%d played=%d\n",(int)cloud_kind,(int)cloud_last,(int)cloud_ok);fflush(stdout);
+    printf("@cloud kind=%d status=%d played=%d first=%d body=%d prefix=%d\n",(int)cloud_kind,(int)cloud_last,(int)cloud_ok,(int)first_pcm_ms,(int)body_ms,(int)prefix_frames);fflush(stdout);
 }
 static unsigned u32le(const unsigned char *p){
     return p[0]|(p[1]<<8)|(p[2]<<16)|((unsigned)p[3]<<24);
@@ -123,14 +123,82 @@ static size_t google_pcm(unsigned char *buf,size_t n){
     }
     return 0;
 }
+/* Preview the PCM prefix while the HTTP body arrives. Never change the received
+ * bytes. The final decoder validates the WAV and continues at exactly 'sent'. */
+typedef struct {
+    size_t data, bytes, sent;
+    int64_t started;
+    bool skip;
+} early_pcm_t;
+
+static void preview_pcm(early_pcm_t *e, unsigned char *buf, size_t n, unsigned gen){
+    if(e->skip || gen!=seq || n<4096)return;
+    unsigned char tmp[1540];
+    size_t len=0;
+    if(!e->data){
+        buf[n]=0;
+        char *k=strstr((char*)buf,"\"data\"");
+        if(!k){if(n>32768)e->skip=true;return;}
+        char *p=strchr(k+6,':');
+        if(!p)return;
+        ++p;p+=strspn(p," \t\n\r");
+        if(*p!='"')return;
+        size_t at=(size_t)(p+1-(char*)buf);
+        if(n<at+2048)return;
+        e->skip=true;
+        if(mbedtls_base64_decode(tmp,sizeof(tmp),&len,buf+at,2048)||len<44||
+           memcmp(tmp,"RIFF",4)||memcmp(tmp+8,"WAVE",4))return;
+        /* Other chunk layouts are still handled by the complete WAV decoder. */
+        if(memcmp(tmp+12,"fmt ",4)||u32le(tmp+16)!=16||u32le(tmp+20)!=65537||
+           u32le(tmp+24)!=24000||u32le(tmp+32)!=1048578||memcmp(tmp+36,"data",4))return;
+        size_t raw=u32le(tmp+40);
+        if(raw<24000 || raw>780000 || raw%2)return;
+        e->bytes=raw;e->data=at;e->skip=false;
+    }
+    size_t total=(e->bytes+44+2)/3*4;
+    size_t received=n-e->data;
+    if(received>=total)return;
+    /* Delay on a slow BLE connection. Allow a 30% margin for jitter. */
+    if(!e->sent){
+        int64_t elapsed=esp_timer_get_time()-e->started;
+        if(received<24576 || elapsed*(total-received)*13 >
+           (int64_t)received*10*(e->bytes*1000000LL/48000-200000))return;
+    }
+    size_t available=received/4*3;
+    while(gen==seq){
+        size_t offset=44+e->sent*3;
+        if(available<offset+6)return;
+        size_t triples=(available-offset)/6;
+        if(triples>250)triples=250;
+        enter();size_t free_samples=32768-(head-tail);leave();
+        if(triples>free_samples/2)triples=free_samples/2;
+        if(!triples)return;
+        size_t skip=offset%3;
+        size_t chars=(skip+6*triples+2)/3*4;
+        if(mbedtls_base64_decode(tmp,sizeof(tmp),&len,buf+e->data+offset/3*4,chars)||
+           len<skip+6*triples){e->skip=true;return;}
+        int16_t pcm[500];
+        for(size_t i=0;i<triples;i++){
+            const unsigned char *v=tmp+skip+i*6;
+            int a=(int16_t)(v[0]|v[1]<<8),b=(int16_t)(v[2]|v[3]<<8),c=(int16_t)(v[4]|v[5]<<8);
+            pcm[2*i]=(3*a+b)/4;pcm[2*i+1]=(b+3*c)/4;
+        }
+        send_pcm(gen,pcm,2*triples);
+        e->sent+=2*triples;
+    }
+}
+
 static bool cloud_play(const char *text,unsigned gen){
     char cred[328]={0},auth[340]={0};size_t size=sizeof(cred);
+    first_pcm_ms=body_ms=prefix_frames=0;
+    int64_t t0=esp_timer_get_time();
     cloud_last=0;
     if(esp_timer_get_time()<retry_after){cloud_last=429;return false;}
     if(!pocket_read(NULL,0,cred,size)||strlen(cred)<21){wipe_buf(cred,sizeof(cred));return false;}
     bool x=cred[0]=='x';cloud_kind=x?2:1;
     char *q=NULL,*post=NULL;unsigned char *buf=NULL;
     esp_http_client_handle_t client=NULL;
+    early_pcm_t early={0};
     size_t used=0,samples=0,n=strlen(text);
     const size_t cap=1024*1024;
     if(n>1200)goto finish;
@@ -162,14 +230,20 @@ static bool cloud_play(const char *text,unsigned gen){
     int status=esp_http_client_get_status_code(client);cloud_last=status;
     if(status==429)retry_after=esp_timer_get_time()+60000000LL;
     if(status!=200 || length>(int64_t)cap)goto finish;
-    int64_t deadline=esp_timer_get_time()+12000000LL;
+    early.started=esp_timer_get_time();
+    extern bool phone_route(void);
+    int64_t deadline=early.started+(phone_route()?60000000LL:12000000LL);
     while(gen==seq && used<cap && esp_timer_get_time()<deadline){
         size_t room=cap-used;
         int got=esp_http_client_read(client,(char*)buf+used,room>4096?4096:room);
         if(got<=0)break;
         used+=got;
+        if(!x)preview_pcm(&early,buf,used,gen);
+        if(early.sent&&!first_pcm_ms)first_pcm_ms=(esp_timer_get_time()-t0)/1000;
         if(esp_http_client_is_complete_data_received(client))break;
     }
+    body_ms=(esp_timer_get_time()-t0)/1000;
+    prefix_frames=early.sent;
     if(gen==seq && esp_http_client_is_complete_data_received(client)){
         samples=x?used/2:google_pcm(buf,used);
         if(samples<800)samples=0;
@@ -181,14 +255,18 @@ finish:
     wipe_buf(cred,sizeof(cred));wipe_buf(auth,sizeof(auth));
     if(q){wipe_buf(q,2*n+1);free(q);}
     if(post){wipe_buf(post,2*n+540);free(post);}
-    if(samples && gen==seq){cloud_ok++;send_pcm(gen,(int16_t*)buf,samples);}
+    if(samples && gen==seq){
+        cloud_ok++;
+        if(!first_pcm_ms)first_pcm_ms=(esp_timer_get_time()-t0)/1000;
+        if(samples>early.sent)send_pcm(gen,(int16_t*)buf+early.sent,samples-early.sent);
+    }
     if(buf){wipe_buf(buf,used);free(buf);}
-    return samples>0;
+    return samples>0 || early.sent>0;
 }
 
 #define N 32768
 static void worker(void *arg){
-    if(setup())ready=1;else if(!ready)ready=-1;
+    /* Keep ~2.9 MB of PSRAM available until local synthesis is needed. */
     for(;;){
         ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
         enter();unsigned generation=seq;
@@ -196,6 +274,13 @@ static void worker(void *arg){
         memcpy(mem->current,mem->pending,MAX_TEXT);bool online=use_cloud;leave();
         const unsigned char *s=(const unsigned char*)mem->current;
         if(online && generation==seq && cloud_play((const char*)s,generation))s=(const unsigned char*)"";
+        if(*s && generation==seq && !ready){
+            if(setup())ready=1;
+            else{
+                if(!ready)ready=-1;
+                if(voice_data){free(voice_data);voice_data=NULL;}
+            }
+        }
         while(ready==1 && *s && generation==seq){
             char chunk[260],*b=chunk;
             while(*s && b-chunk<210){
@@ -228,7 +313,7 @@ static void worker(void *arg){
     }
 }
 bool tw_begin(const char *text,bool online){
-    if(!text||!*text||ready<0)return false;
+    if(!text||!*text||(!online&&ready<0))return false;
     if(!job){
         if(!mem)mem=heap_caps_calloc(1,sizeof(storage_t),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
         if(!lock)lock=xSemaphoreCreateMutex();

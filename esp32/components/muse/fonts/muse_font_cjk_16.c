@@ -88,7 +88,7 @@ static const void *paint(lv_font_glyph_dsc_t *d,lv_draw_buf_t *buf) {
 const lv_font_t muse_font_cjk_16={.get_glyph_dsc=info,.get_glyph_bitmap=paint,.line_height=30,.base_line=6,.static_bitmap=0};
 
 bool pocket_read(const esp_partition_t *source,size_t off,void *dst,size_t bytes){
- if(!ok||!job||!dst)return false;
+ if(!dst||!eric_font_ready()||!job)return false;
  xSemaphoreTake(gate,portMAX_DELAY);
  audioPart=source;audioDst=dst;audioBytes=bytes;audioOffset=off;
  xTaskNotifyGive(job);xSemaphoreTake(done,portMAX_DELAY);

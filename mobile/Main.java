@@ -153,6 +153,9 @@ public class Main extends Activity {
   icon(settings,R.drawable.p_next,"開啟通知存取權",white,42,48,18,null);
   settings.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
   title(body,"轉送通知需另外允許讀取手機通知。若只想看天氣與行程，可以保持關閉。",14,0xffbcb1d4,false).setPadding(dp(8),dp(12),dp(8),0);
+  title(body,"時鐘與手機遙控",18,white,true).setPadding(dp(8),dp(20),dp(8),0);
+  title(body,"點終端主畫面的四格圖示。時鐘下方依序是上一首、播放或暫停、下一首、尋找手機。先在手機開啟播放器。尋找提示音最多 6 秒，再點即停，使用目前的媒體音量與輸出裝置。",14,0xffbcb1d4,false).setPadding(dp(8),dp(8),dp(8),0);
+  title(body,"接上 USB 後，頭像閒置約 12 秒會顯示低亮度時鐘。點下箭頭離開，最長顯示 5 分鐘。",14,0xffbcb1d4,false).setPadding(dp(8),dp(8),dp(8),dp(20));
   setContentView(scroll);
  }
 }
