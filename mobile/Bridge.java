@@ -50,6 +50,10 @@ public class Bridge extends Service {
  boolean awaitForeground;
  int mtu=23,calendarGeneration;
  String lastLocation;
+ String district="",lookupCell="";
+ long resolvedAt;
+ int lookupGeneration;
+ final ExecutorService geocoding=Executors.newSingleThreadExecutor();
  TerminalHealth health;
  long lastSync,healthAt,retryAt;
  boolean listening,waitingForPeer;
@@ -79,7 +83,7 @@ public class Bridge extends Service {
   if(awaitForeground)return "請解鎖後開啟 App";
   if(!locActive)return "等待啟動";
   if(lastLocation==null||SystemClock.elapsedRealtime()-locationTime>=5400000L)return "等待新位置";
-  return "已取得 · "+age(locationTime);
+  return (district.isEmpty()?"已取得位置":district)+" · "+age(locationTime);
  }
  static String age(long t){
   if(t==0)return "尚未收到";
@@ -140,11 +144,43 @@ public class Bridge extends Service {
   if(!prefs.getBoolean("loc",false)||!allow(ACCESS_COARSE_LOCATION))return;
   long age=(SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos())/1000000L;
   if(age>5400000L||age<0)return;
+  long fix=SystemClock.elapsedRealtime()-age;
+  if(lastLocation!=null&&fix<locationTime)return;
   lastLocation="L"+(Math.round(l.getLatitude()*20)*5)+","+(Math.round(l.getLongitude()*20)*5);
-  locationTime=SystemClock.elapsedRealtime()-age;
-  if(ready)enqueue(lastLocation);
+  locationTime=fix;
+  double lat=Math.round(l.getLatitude()*100)/100.0,lon=Math.round(l.getLongitude()*100)/100.0;
+  String cell=lat+","+lon;
+  if(!cell.equals(lookupCell)||SystemClock.elapsedRealtime()-resolvedAt>=3600000L){
+   if(!cell.equals(lookupCell))district="";
+   lookupCell=cell;resolvedAt=SystemClock.elapsedRealtime();
+   int gen=++lookupGeneration;
+   geocoding.execute(()->resolve(lat,lon,gen));
+  }
+  if(ready)enqueue(PlaceName.frame(lastLocation,district));
  }
- void stopLocation(){try{lm.removeUpdates(listener);}catch(Exception ignored){}locActive=false;lastLocation=null;}
+ @SuppressWarnings("deprecation")
+ void resolve(double lat,double lon,int gen){
+  String result="";
+  try{
+   if(Geocoder.isPresent()&&allow(ACCESS_COARSE_LOCATION)&&prefs.getBoolean("loc",false)){
+    Geocoder g=new Geocoder(this,Locale.TAIWAN);
+    List<Address> rows=g.getFromLocation(lat,lon,3);
+    if(rows!=null)for(Address a:rows){
+     result=PlaceName.choose(a.getSubLocality(),a.getLocality(),a.getSubAdminArea(),a.getAdminArea());
+     if(!result.isEmpty())break;
+    }
+   }
+  }catch(Exception ignored){}
+  String name=result;
+  h.post(()->{
+   if(closed||gen!=lookupGeneration||!locActive||lastLocation==null||!prefs.getBoolean("loc",false)||
+      !lm.isLocationEnabled()||!allow(ACCESS_COARSE_LOCATION)||SystemClock.elapsedRealtime()-locationTime>=5400000L)return;
+   if(name.isEmpty()){resolvedAt-=2700000L;return;}
+   district=name;
+   if(ready)enqueue(PlaceName.frame(lastLocation,district));
+  });
+ }
+ void stopLocation(){try{lm.removeUpdates(listener);}catch(Exception ignored){}locActive=false;lastLocation=null;lookupGeneration++;lookupCell=district="";messages.removeIf(m->m.startsWith("L"));}
  final Runnable periodic=()->sync();
  void sync(){
   if(closed||!ready)return;
@@ -152,7 +188,7 @@ public class Bridge extends Service {
   ZonedDateTime z=ZonedDateTime.now();
   enqueue("R"+prefs.getInt("retention",60));
   enqueue("T"+z.toEpochSecond()+","+z.getOffset().getTotalSeconds()/60);
-  if(locActive&&lastLocation!=null&&allow(ACCESS_COARSE_LOCATION)&&SystemClock.elapsedRealtime()-locationTime<5400000L)enqueue(lastLocation);
+  if(locActive&&lm.isLocationEnabled()&&lastLocation!=null&&allow(ACCESS_COARSE_LOCATION)&&SystemClock.elapsedRealtime()-locationTime<5400000L)enqueue(PlaceName.frame(lastLocation,district));
   else if(!awaitForeground)enqueue("D");
   int gen=++calendarGeneration;
   if(!allow(READ_CALENDAR)||!prefs.getBoolean("cal",false)){enqueue("C0");return;}
@@ -385,6 +421,6 @@ public class Bridge extends Service {
  };
  public void onDestroy(){
   if(listening){unregisterReceiver(bluetoothState);listening=false;}
-  closed=true;active=null;drop();relay.shutdown();stopLocation();io.shutdownNow();h.removeCallbacksAndMessages(null);if(!status.startsWith("同步啟動失敗"))status="已停止同步";super.onDestroy();
+  closed=true;active=null;drop();relay.shutdown();stopLocation();io.shutdownNow();geocoding.shutdownNow();h.removeCallbacksAndMessages(null);if(!status.startsWith("同步啟動失敗"))status="已停止同步";super.onDestroy();
  }
 }

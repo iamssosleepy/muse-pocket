@@ -1,6 +1,14 @@
-# Muse Pocket 1.9.1 預覽版
+# Muse Pocket 1.9.3 預覽版
 
-終端韌體 1.9.1 沿用 Android 1.8.1，手機不用重裝。
+終端與 Android 請一起更新至 1.9.3。手機沿用既有配對與權限，更新後請先解鎖並開啟一次 Muse Pocket。
+
+- 「終端」可連線、立即同步，查看天氣地點、行程和未讀數量。左側時鐘顯示手機時間，有終端電量時外環顯示剩餘比例。
+- 「同步」可調整天氣定位、行程、通知內容、保留時間與存取權。
+- 「工具」可送測試卡片、停止或更換終端、檢查連線、查看行情及操作說明。
+
+天氣頁的薄荷綠定位圖示代表使用手機位置，灰色圖示代表預設淡水區。查不到行政區時優先採用城市或縣市名稱，仍無結果時僅顯示定位圖示與溫度單位。地名過長會縮短，手機首頁保留取得的名稱。
+
+開啟天氣跟隨手機後，Android 系統地名服務會以四捨五入至 0.01 度的大致位置查詢地名，依裝置服務可能使用網路。終端取得的預報座標仍採 0.05 度網格，行政區邊界附近可能有差異。手機不傳街道或門牌。關閉定位同步會清除終端上的手機地名。
 
 ## 工具選單
 
@@ -26,7 +34,7 @@
 Waveshare ESP32-S3-Touch-AMOLED-1.75C（SKU 33691，32 MiB）與 Android 12 以上手機的私人版本。沿用已配對的 Muse，按住說話、放開送出。支援手機藍牙網路中繼、Gemini 朗讀和本機中文備援、七天天氣、行程、通知、省電錶盤、USB 充電桌面、音樂遙控與尋找手機。
 
 - [操作與權限](docs/使用說明.md) · [實機驗證](docs/驗證紀錄.md) · [編譯](Build.md)
-- [下載預覽版](https://github.com/iamssosleepy/muse-pocket/releases/tag/v1.9.1)。保留原廠備份、簽章私鑰和帳號金鑰於本機。韌體只含應用分區，無法單獨還原整台終端。
+- [下載預覽版](https://github.com/iamssosleepy/muse-pocket/releases/tag/v1.9.3)。保留原廠備份、簽章私鑰和帳號金鑰於本機。韌體只含應用分區，無法單獨還原整台終端。
 - 搜尋清單只列出名稱符合 `MuseGadget-XXXXXX` 的裝置，連線使用已選擇的藍牙位址。配對時請核對終端上的六位數字。
 - 在專案根目錄執行 `bash android.sh`。macOS 需 JDK 17、Android SDK 36 及 Build Tools 36.0.0。未提供原簽章時會建立新簽章，無法直接更新既有 App。
 - 韌體以 Meta SDK 為基底，已把語音、雲端與日常功能合併至同一份 esp32 目錄。連結設定由 main/CMakeLists.txt 載入，使用 ESP-IDF 的 TCP loopback。保留 TLS 憑證驗證。
@@ -50,9 +58,9 @@ python3 tests/test_voice.py esp32/components/muse/offline/speech.c "$IDF_PATH/co
 
 ## Android 操作示意
 
-以下兩張圖使用模擬資料。
+Android 36 模擬器的初次使用畫面。
 
-![手機主畫面](docs/android-demo.png) ![連線診斷](docs/status-demo.png)
+<img src="docs/android-demo.png" width="230" alt="終端"> <img src="docs/android-sync.png" width="230" alt="同步設定"> <img src="docs/android-tools.png" width="230" alt="工具">
 
 ## 本機測試
 

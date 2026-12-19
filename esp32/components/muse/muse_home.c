@@ -897,6 +897,7 @@ typedef struct {int dd,mm,lo,hi,rain,code,wd;} forecast_day;
 typedef struct {
  forecast_day days[7];
  int lat,lon,wx,items,notes,date,clockOffset;
+ char district[40];
  int64_t place,updated,calendar,notetime[6],nowsec,stamped;
  char note[6][188],event[6][188];
  bool mobile,clocked;
@@ -1077,6 +1078,25 @@ static void set_place(int la,int lo,bool mobile){
    pk->lat=la;pk->lon=lo;pk->updated=0;pk->wx=0;nextFetch=0;
  }
  pk->mobile=mobile;pk->place=pktime();
+ pk->district[0]=0;
+}
+// Accept the old coordinate-only frame. Reject malformed names as a unit.
+static void place_label(const char *name){
+ size_t n=strlen(name);
+ if(!n||n>=sizeof(pk->district))return;
+ const unsigned char *p=(const unsigned char*)name;
+ while(*p){
+    unsigned c=*p++;
+    if(c<128){
+       if(c<32||c==127||c==','||c=='#')return;
+       continue;
+    }
+    if(c<0xc2||c>0xef)return;
+    if((c==0xe0&&*p<0xa0)||(c==0xed&&*p>=0xa0))return;
+    int rest=c<0xe0?1:2;
+    while(rest--)if((*p++&0xc0)!=0x80)return;
+ }
+ memcpy(pk->district,name,n+1);
 }
 // Only the SDK's authenticated, bonded BLE write path or the wired console reaches here.
 void pocket_in(const char *v){
@@ -1084,7 +1104,12 @@ void pocket_in(const char *v){
  xSemaphoreTake(pklock,portMAX_DELAY);
  int a=0,b=0;long long ts=0;
  if(*v=='K' && v[1]>='0' && v[1]<='9' && !v[2])remote_ack=v[1]-'0'+1;
- else if(*v=='L' &&sscanf(v+1,"%d,%d",&a,&b)==2&&a>=-9000&&a<=9000&&b>=-18000&&b<=18000)set_place(a,b,true);
+ else if(*v=='L' &&sscanf(v+1,"%d,%d",&a,&b)==2&&a>=-9000&&a<=9000&&b>=-18000&&b<=18000){
+    set_place(a,b,true);
+    const char *comma=strchr(v+1,',');
+    const char *label=comma?strchr(comma+1,','):NULL;
+    if(label)place_label(label+1);
+ }
  else if(*v=='D')set_place(2517,12144,false);
  else if(*v=='T'&&sscanf(v+1,"%lld,%d",&ts,&b)==2&&ts>1600000000LL&&ts<4102444800LL&&b>=-720&&b<=840){
     pk->clocked=true;pk->nowsec=ts;pk->clockOffset=b;pk->stamped=pktime();
@@ -1117,7 +1142,7 @@ void pocket_report(void){
  xSemaphoreTake(pklock,portMAX_DELAY);
  expire_notes(pktime());
  muse_ble_status_t bs;muse_ble_status(&bs);
- printf("@desk radio=%d secure=%d weather=%d days=%d mobile=%d events=%d notes=%d ble=%d page=%d firstwd=%d eco=%d level=%d idle=%d asleep=%d usb=%d unread=%d dock=%d key=%d taps=%u\n",bs.state,bs.secure,pk->wx,pk->updated?7:0,pk->mobile,pk->items,pk->notes,muse_settings_ble_on(),panel?tab+1:0,pk->updated?pk->days[0].wd:7,pocket_eco(),pocket_level(),pocket_timeout(),muse_state_asleep(),muse_state_power().usb,unread_count(pk->unread),(int)dock,(int)keyLight,pocket_reactions());
+ printf("@desk radio=%d secure=%d weather=%d days=%d mobile=%d events=%d notes=%d ble=%d page=%d firstwd=%d eco=%d level=%d idle=%d asleep=%d usb=%d unread=%d dock=%d key=%d taps=%u named=%d\n",bs.state,bs.secure,pk->wx,pk->updated?7:0,pk->mobile,pk->items,pk->notes,muse_settings_ble_on(),panel?tab+1:0,pk->updated?pk->days[0].wd:7,pocket_eco(),pocket_level(),pocket_timeout(),muse_state_asleep(),muse_state_power().usb,unread_count(pk->unread),(int)dock,(int)keyLight,pocket_reactions(),!pk->mobile||pk->district[0]!=0);
  xSemaphoreGive(pklock);fflush(stdout);
 }
 void force_weather(void){if(pk&&xSemaphoreTake(pklock,pdMS_TO_TICKS(100))){nextFetch=0;xSemaphoreGive(pklock);}}
@@ -1649,6 +1674,7 @@ static void pkupdate(lv_timer_t *t){
  char buf[220],hr[8]="--:--";
  int count=tab==2?pk->notes:pk->items;
  if(tab>=2&&count)idx%=count;else idx=0;
+ if(tab!=1)lv_obj_set_width(title,185);
  lv_obj_align(title,LV_ALIGN_TOP_MID,20,44);
  lv_obj_align(headsym,LV_ALIGN_TOP_MID,-43,42);
  if(menu){
@@ -1669,11 +1695,28 @@ static void pkupdate(lv_timer_t *t){
     snprintf(buf,sizeof(buf),"%d%%",pct);set_label(title,pct<0?"--":buf);
     if(timed)strftime(hr,sizeof(hr),"%H:%M",&tm);
  }else{
-    lv_image_set_src(headsym,tab==1?(pk->mobile?&img_pin:&img_cloud):faces[tab]);ink(headsym,COLOR_ACCENT);
+    if(tab!=1){lv_image_set_src(headsym,faces[tab]);ink(headsym,COLOR_ACCENT);}
     if(tab==1){
-        lv_obj_align(title,LV_ALIGN_TOP_MID,21,30);
-        lv_obj_align(headsym,LV_ALIGN_TOP_MID,-56,28);
-        snprintf(buf,sizeof(buf),"%s   °C%s",pk->mobile?"LOC":"TMS",pk->updated&&now-pk->updated>7200?" !":"");
+        const char *name=pk->mobile?pk->district:"淡水區";
+        bool stale=pk->updated&&(now-pk->updated>7200||pk->wx!=200);
+        snprintf(buf,sizeof(buf),"%s%s°C%s",name,*name?"  ":"",stale?" !":"");
+        lv_point_t size;
+        lv_text_get_size(&size,buf,&pkfont,0,0,LV_COORD_MAX,LV_TEXT_FLAG_NONE);
+        if(size.x>182 && *name){
+           // Keep the unit and status visible, even when the district is long.
+           size_t n=strlen(name);
+           while(n){
+              do{n--;}while(n&&((unsigned char)name[n]&0xc0)==0x80);
+              snprintf(buf,sizeof(buf),"%.*s...  °C%s",(int)n,name,stale?" !":"");
+              lv_text_get_size(&size,buf,&pkfont,0,0,LV_COORD_MAX,LV_TEXT_FLAG_NONE);
+              if(size.x<=182)break;
+           }
+        }
+        lv_image_set_src(headsym,&img_pin);
+        ink(headsym,pk->mobile?COLOR_OK:0xaaa1be);
+        lv_obj_set_width(title,188);
+        lv_obj_align(title,LV_ALIGN_TOP_MID,21,35);
+        lv_obj_align(headsym,LV_ALIGN_TOP_MID,-(size.x+10)/2,34);
     }
     else if(tab==2&&count){
        lv_obj_align(headsym,LV_ALIGN_TOP_MID,-72,42);
@@ -1688,7 +1731,7 @@ static void pkupdate(lv_timer_t *t){
     if(!tab){lv_image_set_src(digit[i],nums[hr[i]==':'?10:hr[i]=='-'?11:hr[i]-'0']);lv_obj_align(digit[i],LV_ALIGN_TOP_MID,xpos[i]+(dock?(tm.tm_min%3-1)*3:0),116+(dock?(tm.tm_min%5-2):0));}
  }
  bool forecast=tab==1&&pk->updated;
- bool fresh=forecast&&now-pk->updated<=7200;
+ bool fresh=forecast&&pk->wx==200&&now-pk->updated<=7200;
  lv_obj_set_flag(todaybg,LV_OBJ_FLAG_HIDDEN,!fresh);
  for(int i=0;i<7;i++){
     lv_obj_t *l=linep[i],*a=leftcol[i],*b=rightcol[i],*g=sym[i];

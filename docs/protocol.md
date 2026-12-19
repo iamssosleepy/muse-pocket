@@ -21,3 +21,7 @@ The text commands `pocket=R15`, `pocket=R30`, and `pocket=R60` apply per-card re
 ## Reconnect
 
 Initial pairing uses a direct GATT connection. For a previously selected bonded peer, request Android auto-connect immediately after loss. A five-minute uptime watchdog falls back to bounded retries. Manual reconnect cancels the pending GATT client. Stopping the service closes the client. Background scheduling and system restrictions can affect the observed delay. See [Android BLE background connections](https://developer.android.com/develop/connectivity/bluetooth/ble/background) and [Handler uptime scheduling](https://developer.android.com/reference/android/os/Handler#postDelayed(java.lang.Runnable,long)).
+
+## Weather location
+
+The bonded GATT command accepts `pocket=Llat,lon[,name]` in hundredths of a degree. The optional UTF-8 district or city name is at most 39 bytes. The phone rounds forecast coordinates to a five-unit grid. Coordinates alone replace any existing label. A label-only change for the same coordinates preserves the forecast cache. Reset with `pocket=D`. The serial diagnostic reports only the presence of a name.

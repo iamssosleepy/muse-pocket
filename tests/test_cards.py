@@ -44,6 +44,12 @@ int main(void){
  pocket_in("R30");pocket_in("R0");pocket_in("N30");
  now+=1799;expire_notes(now);assert(pk->notes==1);
  now++;expire_notes(now);assert(pk->notes==0);
+ pocket_in("L2517,12144,淡水區");assert(pk->mobile&&!strcmp(pk->district,"淡水區"));
+ pk->updated=123;
+ pocket_in("L2517,12144,Shinjuku");assert(!strcmp(pk->district,"Shinjuku")&&pk->updated==123);
+ pocket_in("L100,200,\xe6\xb7");assert(!pk->district[0]&&!pk->updated);
+ pocket_in("L100,200,Taipei");pocket_in("D");assert(!pk->mobile&&!pk->district[0]);
+ pocket_in("L100,200");assert(!pk->district[0]);
  pocket_in("L100,200");pocket_in("C20261219");pocket_in("Eevent");
  pocket_in("Nmessage");pocket_in("Xn");
  assert(!pk->notes&&pk->mobile&&pk->items==1&&pk->lat==100);
