@@ -15,6 +15,28 @@ final class PhoneRelay {
  final Consumer<Boolean> priority;
  // Diagnostic events are local and deliberately omit URLs, exception text and payloads.
  Consumer<String> trace=line->{};
+ // One in-memory summary per recent Muse connection. Never retain content or exception text.
+ private volatile Milestones recent;
+ static final class Milestones {
+  volatile long dns=-1,tcp=-1,server=-1,ble=-1;
+  volatile boolean ended;
+  void note(String event,long ms){
+   switch(event){
+    case "dns-ready":dns=ms;break;
+    case "tcp-ready":tcp=ms;break;
+    case "tcp-first-read":server=ms;break;
+    case "ble-first":ble=ms;break;
+    case "closed":ended=true;break;
+   }
+  }
+  String time(long ms){return ms>=0?ms+" ms":ended?"未完成":"等待中";}
+  String details(){
+   return "\n\n最近一次 Muse 中繼（累計）\nDNS "+time(dns)+"　TCP "+time(tcp)+
+    "\n首批回傳 "+time(server)+"\n送回終端 "+time(ble);
+  }
+ }
+ void forget(){recent=null;}
+ String diagnostics(){Milestones m=recent;return m==null?"":m.details();}
  final Pipe[] pipes=new Pipe[3];
  final ExecutorService pool=Executors.newFixedThreadPool(6);
  final Semaphore pending=new Semaphore(20);
@@ -27,7 +49,7 @@ final class PhoneRelay {
   if(len>0)System.arraycopy(data,0,a,8,len);return a;
  }
  static int word(byte[] a,int index){return (a[index]&255)|((a[index+1]&255)<<8);}
- void start(){enabled=true;send.accept(pack('H',0,1,0,null,0));}
+ void start(){enabled=true;send.accept(pack('H',1,1,0,null,0));}
  void done(byte[] data){if(data!=null&&data[2]=='D')pending.release();}
  void delivered(byte[] data){
   if(data==null||data.length<8||data[2]!='D'||word(data,6)!=0)return;
@@ -70,11 +92,16 @@ final class PhoneRelay {
   final BlockingQueue<byte[]> out=new ArrayBlockingQueue<>(16);
   final long start=System.nanoTime();
   volatile long sent,received;
+  final Milestones metrics;
   void note(String event){
+   if(metrics!=null)metrics.note(event,(System.nanoTime()-start)/1000000);
    trace.accept("slot="+slot+" job="+id+" event="+event+" ms="+
        (System.nanoTime()-start)/1000000+" out="+sent+" in="+received);
   }
-  Pipe(int s,int i,int t){slot=s;id=i;target=t;note("ble-open");}
+  Pipe(int s,int i,int t){slot=s;id=i;target=t;
+   metrics=t==1?new Milestones():null;
+   if(metrics!=null)recent=metrics;
+   note("ble-open");}
   void close(){active=false;note("closed");try{socket.close();}catch(IOException ignored){}out.clear();out.offer(new byte[0]);}
   void post(byte[] a){
    main.accept(()->{if(active&&pipes[slot]==this)send.accept(a);else done(a);});

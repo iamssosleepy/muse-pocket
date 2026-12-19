@@ -20,7 +20,6 @@ public class Bridge extends Service {
  private RemoteKeys keys;
  static volatile Bridge active;
  static volatile String status="尚未連線";
- static final String DEVICE="MuseGadget-CAD4B4";
  static final UUID SVC=UUID.fromString("4d757365-0001-4000-8000-6a6f6c6c7900"), CMD=UUID.fromString("4d757365-0002-4000-8000-6a6f6c6c7900");
  final Handler h=new Handler(Looper.getMainLooper());
  final ExecutorService io=Executors.newSingleThreadExecutor();
@@ -51,13 +50,48 @@ public class Bridge extends Service {
  boolean awaitForeground;
  int mtu=23,calendarGeneration;
  String lastLocation;
+ TerminalHealth health;
+ long lastSync,healthAt,retryAt;
+ boolean listening;
+ final BroadcastReceiver bluetoothState=new BroadcastReceiver(){
+  @Override public void onReceive(Context c,Intent intent){
+   if(closed||prefs.getBoolean("paused",true)||!BluetoothAdapter.ACTION_STATE_CHANGED.equals(intent.getAction()))return;
+   try{
+    int actual=adapter.getState();
+    if(actual==BluetoothAdapter.STATE_OFF||actual==BluetoothAdapter.STATE_TURNING_OFF){
+     drop();h.removeCallbacks(reconnect);report("等待手機藍牙開啟");
+    }else if(actual==BluetoothAdapter.STATE_ON&&gatt==null&&scanner==null){
+     h.removeCallbacks(reconnect);delays.reset();connect();
+    }
+   }catch(SecurityException ignored){}
+  }
+ };
+ String retryInfo(){
+  long seconds=(retryAt-SystemClock.uptimeMillis()+999)/1000;
+  return seconds>0?"約 "+seconds+" 秒後自動重連，也可立即重試。":"請確認兩端藍牙已開啟，並將終端靠近手機。";
+ }
+ char pendingKind;
+ String locationReport(){
+  if(!prefs.getBoolean("loc",false))return "已關閉";
+  if(!allow(ACCESS_COARSE_LOCATION))return "缺少大致位置權限";
+  if(!lm.isLocationEnabled())return "手機定位已關閉";
+  if(awaitForeground)return "請解鎖後開啟 App";
+  if(!locActive)return "等待啟動";
+  if(lastLocation==null||SystemClock.elapsedRealtime()-locationTime>=5400000L)return "等待新位置";
+  return "已取得 · "+age(locationTime);
+ }
+ static String age(long t){
+  if(t==0)return "尚未收到";
+  long seconds=Math.max(0,(SystemClock.elapsedRealtime()-t)/1000);
+  return seconds<60?"剛剛":seconds<3600?seconds/60+" 分鐘前":seconds/3600+" 小時前";
+ }
  static boolean connected(){return active!=null&&active.ready;}
  static void notice(String line){Bridge b=active;if(b!=null)b.h.post(()->{if(b.ready&&b.prefs.getBoolean("notify",false))b.enqueue("N"+line);});}
  static boolean example(){if(!connected())return false;Bridge b=active;if(b==null)return false;b.h.post(()->b.enqueue("NMuse   •   OK"));return true;}
  static void change(String id){Bridge b=active;if(b!=null)b.h.post(()->{
    if(id.equals("loc")){b.stopLocation();b.enqueue("D");}
    if(id.equals("cal")){b.calendarGeneration++;b.enqueue("C0");}
-   if(id.equals("notify")||id.equals("detail")){b.enqueue("X");b.sync();}
+   if(id.equals("notify")||id.equals("detail")){b.enqueue("Xn");b.sync();}
  });}
  boolean allow(String p){return checkSelfPermission(p)==0;}
  public IBinder onBind(Intent i){return null;}
@@ -66,6 +100,12 @@ public class Bridge extends Service {
   relay.trace=line->android.util.Log.i("PocketRelay",line);
   keys=new RemoteKeys(this,h,this::enqueue);active=this;prefs=getSharedPreferences("settings",0);
   adapter=getSystemService(BluetoothManager.class).getAdapter();lm=getSystemService(LocationManager.class);
+  if(adapter!=null)try{
+   IntentFilter filter=new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
+   if(Build.VERSION.SDK_INT>=33)registerReceiver(bluetoothState,filter,Context.RECEIVER_EXPORTED);
+   else registerReceiver(bluetoothState,filter);
+   listening=true;
+  }catch(RuntimeException ignored){}
   getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("bridge","裝置同步",NotificationManager.IMPORTANCE_LOW));
  }
  Notification ongoing(){
@@ -76,8 +116,9 @@ public class Bridge extends Service {
  void report(String s){android.util.Log.i("PocketLink",s);status=s;getSystemService(NotificationManager.class).notify(18,ongoing());}
  public int onStartCommand(Intent i,int flags,int id){
   int type=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
-  if(i!=null&&"resume".equals(i.getAction())&&locActive)return START_NOT_STICKY;
-  awaitForeground=i!=null&&"resume".equals(i.getAction())&&prefs.getBoolean("loc",false)&&allow(ACCESS_COARSE_LOCATION);
+  if(prefs.getBoolean("paused",true)||!prefs.contains("terminal")){stopSelf();return START_NOT_STICKY;}
+  if(i!=null&&"resume".equals(i.getAction())&&locActive)return START_STICKY;
+  awaitForeground=(i==null||"resume".equals(i.getAction()))&&prefs.getBoolean("loc",false)&&allow(ACCESS_COARSE_LOCATION);
   boolean loc=!awaitForeground&&prefs.getBoolean("loc",false)&&allow(ACCESS_COARSE_LOCATION)&&lm.isLocationEnabled();
   if(loc)type|=ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
   try{startForeground(18,ongoing(),type);}catch(Exception ex){android.util.Log.w("PocketLink",ex.getClass().getSimpleName());status="同步啟動失敗，請確認權限";stopSelf();return START_NOT_STICKY;}
@@ -87,8 +128,9 @@ public class Bridge extends Service {
     lm.requestLocationUpdates(provider,900000L,1000f,listener,Looper.getMainLooper());
     locActive=true;Location last=lm.getLastKnownLocation(provider);if(last!=null)position(last);
   }catch(Exception ignored){}
-  if(ready)sync();else if(gatt==null){delays.reset();h.removeCallbacks(reconnect);stopScan();connect();}
-  return START_NOT_STICKY;
+  if(ready&&!relay.enabled){drop();delays.reset();connect();}
+  else if(ready)sync();else if(gatt==null){delays.reset();h.removeCallbacks(reconnect);stopScan();connect();}
+  return START_STICKY;
  }
  final LocationListener listener=location->position(location);
  long locationTime;
@@ -106,6 +148,7 @@ public class Bridge extends Service {
   if(closed||!ready)return;
   h.removeCallbacks(periodic);h.postDelayed(periodic,900000);
   ZonedDateTime z=ZonedDateTime.now();
+  enqueue("R"+prefs.getInt("retention",60));
   enqueue("T"+z.toEpochSecond()+","+z.getOffset().getTotalSeconds()/60);
   if(locActive&&lastLocation!=null&&allow(ACCESS_COARSE_LOCATION)&&SystemClock.elapsedRealtime()-locationTime<5400000L)enqueue(lastLocation);
   else if(!awaitForeground)enqueue("D");
@@ -143,7 +186,7 @@ public class Bridge extends Service {
   byte[] data;
   inFlight=messages.isEmpty()||frames.isEmpty()||frames.peek()[2]!='D'?frames.poll():null;
   if(inFlight!=null){data=inFlight;}else{
-  String m=messages.removeFirst();int limit=Math.min(186,mtu-11);
+  String m=messages.removeFirst();pendingKind=m.charAt(0);int limit=Math.min(186,mtu-11);
   while(m.getBytes(StandardCharsets.UTF_8).length>limit)m=m.substring(0,m.offsetByCodePoints(m.length(),-1));
   data=("pocket="+m).getBytes(StandardCharsets.UTF_8);}
   try{
@@ -172,31 +215,39 @@ public class Bridge extends Service {
   drop();h.removeCallbacks(reconnect);
   int seconds=delays.next();
   report(reason+" · "+(seconds<60?seconds+" 秒":seconds/60+" 分鐘")+"後重試");
+  retryAt=SystemClock.uptimeMillis()+seconds*1000L;
   h.postDelayed(reconnect,seconds*1000L);
  }
  void drop(){
-  keys.stop();
-  ready=false;relay.clear();relay.done(inFlight);inFlight=null;
+  retryAt=0;keys.stop();
+  ready=false;health=null;lastSync=healthAt=0;pendingKind=0;relay.clear();relay.done(inFlight);inFlight=null;
   for(byte[] a:frames)relay.done(a);frames.clear();h.removeCallbacks(normalSpeed);
   sending=false;cmd=null;messages.clear();mtu=23;calendarGeneration++;
   stopScan();h.removeCallbacks(periodic);
   BluetoothGatt old=gatt;gatt=null;if(old!=null)try{old.close();}catch(Exception ignored){}
  }
+ void detach(){
+  h.removeCallbacks(reconnect);
+  drop();stopLocation();relay.forget();
+ }
  void connect(){
-  if(closed||scanner!=null||gatt!=null)return;
+  if(closed||scanner!=null||gatt!=null||prefs.getBoolean("paused",true))return;
+  retryAt=0;
   if(adapter==null){report("此裝置不支援藍牙");return;}
   if(!allow(BLUETOOTH_CONNECT)||!allow(BLUETOOTH_SCAN)){report("請先允許附近裝置權限");return;}
   try{
-    if(!adapter.isEnabled()){retry("請打開手機藍牙");return;}
+    if(!adapter.isEnabled()){if(listening)report("等待手機藍牙開啟");else retry("請打開手機藍牙");return;}
+    String address=prefs.getString("terminal","");
+    if(!BluetoothAdapter.checkBluetoothAddress(address)){status="請選擇終端";stopSelf();return;}
     report("正在搜尋終端");
-    for(BluetoothDevice d:adapter.getBondedDevices())if(DEVICE.equals(d.getName())){attach(d);return;}
+    for(BluetoothDevice d:adapter.getBondedDevices())if(TerminalPolicy.matches(address,d.getAddress())){attach(d);return;}
     scanner=adapter.getBluetoothLeScanner();
-    scanner.startScan(Collections.singletonList(new ScanFilter.Builder().setDeviceName(DEVICE).build()),new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),scan);
+    scanner.startScan(Collections.singletonList(new ScanFilter.Builder().setDeviceAddress(address).build()),new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),scan);
     h.postDelayed(timeout,20000);
   }catch(Exception e){retry("無法搜尋裝置");}
  }
  final ScanCallback scan=new ScanCallback(){
-  public void onScanResult(int type,ScanResult r){h.post(()->{if(scanner!=null&&!closed)attach(r.getDevice());});}
+  public void onScanResult(int type,ScanResult r){h.post(()->{if(scanner!=null&&!closed&&TerminalPolicy.matches(prefs.getString("terminal",""),r.getDevice().getAddress()))attach(r.getDevice());});}
   public void onScanFailed(int e){h.post(()->{if(scanner!=null)retry("藍牙掃描失敗");});}
  };
  void attach(BluetoothDevice d){
@@ -260,7 +311,13 @@ public class Bridge extends Service {
   }
   public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] data){h.post(()->{
     if(g==gatt&&ready&&STATUS.equals(c.getUuid())){
-      if(data.length==8&&data[2]=='K')keys.receive(data);
+      if(data.length==10&&data[2]=='S'){
+        TerminalHealth next=TerminalHealth.parse(data);
+        if(next!=null){
+          health=next;healthAt=SystemClock.elapsedRealtime();
+          android.util.Log.i("PocketHealth","state="+next.state+" wifi="+next.has(32)+" viaPhone="+next.has(64)+" mobileWeather="+next.has(2)+" forecast="+next.weather);
+        }
+      }else if(data.length==8&&data[2]=='K')keys.receive(data);
       else relay.receive(data);
     }
   });}
@@ -269,11 +326,14 @@ public class Bridge extends Service {
     if(code!=0){retry("終端未接受資料 ("+code+")");return;}
     delays.reset();
     boolean ordinary=inFlight==null;relay.delivered(inFlight);relay.done(inFlight);inFlight=null;
-    if(ordinary&&messages.isEmpty())report("送達終端   "+LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+    if(ordinary&&pendingKind=='T')lastSync=SystemClock.elapsedRealtime();
+    boolean synced=ordinary&&pendingKind!='K';pendingKind=0;
+    if(synced&&messages.isEmpty())report("送達終端   "+LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
     if(!frames.isEmpty()||!ordinary)h.post(Bridge.this::pump);else h.postDelayed(Bridge.this::pump,130);
   });}
  };
  public void onDestroy(){
+  if(listening){unregisterReceiver(bluetoothState);listening=false;}
   closed=true;active=null;drop();relay.shutdown();stopLocation();io.shutdownNow();h.removeCallbacksAndMessages(null);if(!status.startsWith("同步啟動失敗"))status="已停止同步";super.onDestroy();
  }
 }

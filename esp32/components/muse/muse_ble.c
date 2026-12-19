@@ -487,7 +487,8 @@ typedef struct {
 } pocket_pipe;
 static pocket_pipe pipes[3];
 static atomic_uint radioEpoch,relayUntil,relayTx,relayRx,relayErr,relayOpen,relayTls;
-static atomic_bool relayChat;
+static atomic_bool relayChat,refreshHealth;
+static atomic_uint observerEpoch;
 static atomic_uint relaySerial;
 bool phone_path(void){
  unsigned e=atomic_load(&radioEpoch);
@@ -512,7 +513,10 @@ static int pocket_packet(const uint8_t *m,int len){
  if(len<8||len>8+POCKET_BLOCK)return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
  int op=m[2],slot=m[3];unsigned g=m[4]|(m[5]<<8),seq=m[6]|(m[7]<<8);
  if(op=='H'&&g==1&&ble_att_mtu(s_conn)>=243){
-    atomic_store(&radioEpoch,atomic_load(&s_conn_gen));return 0;
+    unsigned epoch=atomic_load(&s_conn_gen);
+    atomic_store(&observerEpoch,slot==1?epoch:0);
+    atomic_store(&refreshHealth,true);
+    atomic_store(&radioEpoch,epoch);return 0;
  }
  if(slot>=3||!phone_path())return 0;
  pocket_pipe *p=pipes+slot;
@@ -644,6 +648,28 @@ bool pocket_key(unsigned key){
  uint8_t data[]={0xe3,0x50,'K',key,1,0,0,0};
  struct os_mbuf *om=ble_hs_mbuf_from_flat(data,sizeof(data));
  return om && ble_gatts_notify_custom(link,s_status_handle,om)==0;
+}
+
+// Only a bonded, encrypted Pocket client that opts in during this connection receives status.
+bool pocket_observing(void){
+ return phone_path()&&atomic_load(&observerEpoch)==atomic_load(&radioEpoch);
+}
+void pocket_health(uint8_t flags,uint8_t chat,uint8_t battery,uint8_t unread,uint8_t weather,uint8_t items){
+ static unsigned previous;
+ static uint8_t last[10];
+ unsigned epoch=atomic_load(&observerEpoch);
+ uint16_t link=s_conn;
+ if(!epoch||!pocket_observing())return;
+ if(muse_wifi_connected())flags|=32;
+ if(atomic_load(&relayChat))flags|=64;
+ if(phone_route())flags|=128;
+ uint8_t data[]={0xe3,0x50,'S',1,flags,chat,battery,unread,weather,items};
+ if(epoch==previous&&!memcmp(last,data,sizeof(last))&&!atomic_load(&refreshHealth))return;
+ if(epoch!=atomic_load(&s_conn_gen)||link!=s_conn||!pocket_observing())return;
+ struct os_mbuf *om=ble_hs_mbuf_from_flat(data,sizeof(data));
+ if(om&&ble_gatts_notify_custom(link,s_status_handle,om)==0){
+   previous=epoch;memcpy(last,data,sizeof(data));atomic_store(&refreshHealth,false);
+ }
 }
 
 

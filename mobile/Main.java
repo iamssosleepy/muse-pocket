@@ -60,7 +60,7 @@ public class Main extends Activity {
   v.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x44ffffff),shape,null));
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(50),weight);lp.setMargins(dp(3),0,dp(3),0);p.addView(v,lp);return v;
  }
- Button connect,test,stop;TextView auth;boolean autoTried;
+ Button connect,test,stop,swap;TextView ttl;TextView auth;boolean autoTried;
  void option(String id,String name,String permission,int image,String hint){
   LinearLayout l=strip(group,74,0);l.getLayoutParams().height=-2;l.setMinimumHeight(dp(72));l.setPadding(dp(4),dp(8),dp(15),dp(8));
   icon(l,image,name,violet,48,48,25,null);
@@ -73,6 +73,7 @@ public class Main extends Activity {
   l.addView(s,new LinearLayout.LayoutParams(-2,dp(48)));l.setOnClickListener(v->s.toggle());
   s.setChecked(prefs.getBoolean(id,false)&&(permission==null||ok(permission)));
   s.setOnCheckedChangeListener((v,on)->{
+   if(on&&!prefs.contains("terminal")){v.setChecked(false);notice("請先選擇終端");return;}
    if(on&&permission!=null&&!ok(permission)){requestPermissions(new String[]{permission},id.equals("loc")?11:12);}
    prefs.edit().putBoolean(id,on).apply();
    if(!on)Bridge.change(id);
@@ -90,10 +91,49 @@ public class Main extends Activity {
   else if(req==11||req==12){boolean ok=grants.length>0&&grants[0]==0;controls.get(req==11?"loc":"cal").setChecked(ok);if(ok&&Bridge.connected())start();}
  }
  void notice(String msg){Toast.makeText(this,msg,Toast.LENGTH_LONG).show();}
+ void retention(){
+  int[] choices={15,30,60};
+  int current=prefs.getInt("retention",60);
+  new AlertDialog.Builder(this).setTitle("通知保留時間")
+    .setSingleChoiceItems(new String[]{"15 分鐘","30 分鐘","60 分鐘"},current==15?0:current==30?1:2,null)
+    .setNegativeButton("取消",null).setPositiveButton("套用",(dialog,w)->{
+     int index=((AlertDialog)dialog).getListView().getCheckedItemPosition();
+     int minutes=choices[index];
+     prefs.edit().putInt("retention",minutes).apply();
+     ttl.setText(minutes+" 分鐘");
+     if(Bridge.connected())Bridge.active.enqueue("R"+minutes);
+     else notice("下次連線時套用");
+    }).show();
+ }
+ void diagnose(){
+  Bridge b=Bridge.active;
+  String text;
+  if(!ok(BLUETOOTH_CONNECT)||!ok(BLUETOOTH_SCAN))text="請允許附近裝置，再搜尋終端。";
+  else if(!prefs.contains("terminal"))text="尚未選擇終端。請讓終端亮屏並靠近手機，再點搜尋終端。";
+  else if(b==null||!b.ready)text=Bridge.status+"\n\n請確認兩端藍牙已開，手機和終端彼此靠近，再點連接終端。";
+  else text="藍牙　已連線\n時間送達　"+Bridge.age(b.lastSync)+"\n手機定位　"+b.locationReport()+"\n\n"+
+     (b.health==null?Bridge.network()+"\n尚無終端回報。需搭配 1.7 以上韌體。":
+     b.health.details()+"\n\n狀態回報　"+Bridge.age(b.healthAt)+"，有變化才更新。");
+  if(b!=null)text+=b.relay.diagnostics();
+  new AlertDialog.Builder(this).setTitle("連線診斷").setMessage(text).setPositiveButton("完成",null)
+    .setNeutralButton("重新查看",(d,w)->diagnose()).show();
+ }
+ TerminalPicker picker;
+ TextView label;
+ boolean selecting;
+ void choose(){
+  if(isFinishing()||isDestroyed())return;
+  if(!ok(BLUETOOTH_CONNECT)||!ok(BLUETOOTH_SCAN)){selecting=true;start();return;}
+  selecting=false;
+  if(picker!=null)picker.dismiss();
+  picker=new TerminalPicker(this);picker.show();
+ }
+ @Override protected void onStop(){if(picker!=null)picker.dismiss();super.onStop();}
  void start(){
   if(!ok(BLUETOOTH_CONNECT)||!ok(BLUETOOTH_SCAN)){
    requestPermissions(Build.VERSION.SDK_INT>=33?new String[]{BLUETOOTH_CONNECT,BLUETOOTH_SCAN,POST_NOTIFICATIONS}:new String[]{BLUETOOTH_CONNECT,BLUETOOTH_SCAN},10);return;
   }
+  if(selecting||!prefs.contains("terminal")){choose();return;}
   prefs.edit().putBoolean("paused",false).apply();state.setText("準備連線…");try{startForegroundService(new Intent(this,Bridge.class));}catch(Exception ex){notice("無法啟動，請確認藍牙與權限");}
  }
  final Runnable update=new Runnable(){public void run(){
@@ -103,13 +143,16 @@ public class Main extends Activity {
   signal.setTooltipText(Bridge.status);signal.setContentDescription(Bridge.status);
   boolean live=Bridge.connected(),busy=Bridge.active!=null&&!live;
   boolean granted=ok(BLUETOOTH_CONNECT)&&ok(BLUETOOTH_SCAN);
-  state.setText(Bridge.status);state.setTextColor(live?mint:violet);
-  info.setText(live?Bridge.network()+" · 點頭像左側鈴鐺看通知。":!granted?"請允許附近裝置。若已授權，請確認開啟的是主設定檔的 App。":Bridge.status.contains("配對碼")?"點開手機的藍牙配對通知，輸入終端顯示的六位數字。":busy?"請將終端靠近手機並保持亮屏。首次配對需輸入終端顯示的六位數字。":"請保持終端亮屏。按下連接後，依提示輸入終端顯示的配對碼。");
+  boolean chosen=prefs.contains("terminal");
+  swap.setVisibility(chosen?View.VISIBLE:View.GONE);
+  label.setText(prefs.getString("label","尚未指定終端"));
+  state.setText(chosen?Bridge.status:"選擇你的終端");state.setTextColor(live?mint:violet);
+  info.setText(!chosen?"讓終端亮屏並靠近手機，再選擇名稱。首次配對需核對六位數字。":live?(Bridge.active.health!=null?Bridge.active.health.brief():Bridge.network()+(Bridge.active.relay.enabled?" · 等待終端回報":" · 點重新連線恢復中繼")):!granted?"請允許附近裝置。若已授權，請確認開啟的是主設定檔的 App。":Bridge.status.contains("配對碼")?"點開手機的藍牙配對通知，輸入終端顯示的六位數字。":busy?Bridge.active.retryInfo():"請保持終端亮屏。按下連接後，依提示輸入終端顯示的配對碼。");
   auth.setText(enabled?"已允許":"前往設定");
-  connect.setText(live?"立即同步":busy?"重新連線":"連接終端");
+  connect.setText(!chosen?"搜尋終端":live?(Bridge.active.relay.enabled?"立即同步":"重新連線"):busy?"重新連線":"連接終端");
   test.setEnabled(live);test.setAlpha(live?1f:.62f);stop.setEnabled(live||busy);stop.setAlpha(live||busy?1f:.62f);
   if(!autoTried&&hasWindowFocus()&&!getSystemService(KeyguardManager.class).isDeviceLocked()){
-    autoTried=true;if(granted&&((!live&&!busy)||(Bridge.active!=null&&Bridge.active.awaitForeground))&&!prefs.getBoolean("paused",false))start();
+    autoTried=true;if(chosen&&granted&&((!live&&!busy)||(Bridge.active!=null&&Bridge.active.awaitForeground))&&!prefs.getBoolean("paused",false))start();
   }
   dial.invalidate();
   h.postDelayed(this,1000);
@@ -126,7 +169,7 @@ public class Main extends Activity {
   outer.addView(body,new FrameLayout.LayoutParams(width,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
   scroll.setOnApplyWindowInsetsListener((v,i)->{Insets a=i.getInsets(WindowInsets.Type.systemBars());v.setPadding(a.left,a.top,a.right,a.bottom);return i;});
   LinearLayout top=strip(body,54,0);
-  TextView logo=new TextView(this);logo.setText("Muse");logo.setTextColor(white);logo.setTextSize(30);logo.setLetterSpacing(-.035f);logo.setTypeface(Typeface.DEFAULT_BOLD);
+  TextView logo=new TextView(this);logo.setText("Muse Pocket");logo.setTextColor(white);logo.setTextSize(30);logo.setLetterSpacing(-.035f);logo.setTypeface(Typeface.DEFAULT_BOLD);
   top.addView(logo,new LinearLayout.LayoutParams(0,-2,1));
   signal=icon(top,R.drawable.p_bt,"連線狀態",violet,48,48,24,v->notice(Bridge.status));
 
@@ -134,18 +177,28 @@ public class Main extends Activity {
   LinearLayout hero=strip(body,126,9);hero.getLayoutParams().height=-2;hero.setMinimumHeight(dp(126));
   dial=new Dial();hero.addView(dial,new LinearLayout.LayoutParams(dp(111),dp(111)));
   LinearLayout words=stack(hero);words.setPadding(dp(16),dp(8),0,dp(8));
-  title(words,Bridge.DEVICE,13,0xffbdb1d7,false);state=title(words,"尚未連線",20,violet,true);state.setPadding(0,dp(4),0,dp(4));
+  label=title(words,"",13,0xffbdb1d7,false);state=title(words,"尚未連線",20,violet,true);state.setPadding(0,dp(4),0,dp(4));
   info=title(words,"",14,0xffddd6ef,false);
   LinearLayout actions=strip(body,54,13);
   connect=action(actions,"連接終端",violet,bg,1.35f,v->start());
   test=action(actions,"測試卡片",card,white,1.15f,v->{if(Bridge.example())notice("測試卡片已排入傳送");else notice("請先連接終端");});
   stop=action(actions,"停止",card,0xffffacbd,.75f,v->{prefs.edit().putBoolean("paused",true).apply();stopService(new Intent(this,Bridge.class));});
+  LinearLayout tools=strip(body,48,10);
+  swap=action(tools,"更換終端",card,violet,1f,v->choose());
+  action(tools,"連線診斷",card,mint,1f,v->diagnose());
   title(body,"同步到終端",20,white,true).setPadding(dp(6),dp(24),0,0);
   group=strip(body,288,12);group.getLayoutParams().height=-2;group.setOrientation(LinearLayout.VERTICAL);box(group,card,24);
   option("loc","天氣跟隨手機",ACCESS_COARSE_LOCATION,R.drawable.p_cloud,"使用大致位置，未取得時顯示淡水");
   option("cal","今日行程",READ_CALENDAR,R.drawable.p_cal,"顯示今天尚未結束的六筆行程");
   option("notify","通訊通知",null,R.drawable.p_bell,"顯示 LINE、簡訊和來電等來源");
   option("detail","顯示訊息內容",null,R.drawable.p_detail,"在終端上顯示標題與摘要");
+  LinearLayout keep=strip(body,62,12);box(keep,card,23);
+  icon(keep,R.drawable.p_bell,"保留時間",violet,54,48,24,null);
+  title(stack(keep),"通知保留時間",17,white,true);
+  ttl=title(keep,prefs.getInt("retention",60)+" 分鐘",14,violet,false);
+  icon(keep,R.drawable.p_next,"調整保留時間",white,42,48,18,null);
+  keep.setOnClickListener(v->retention());
+  title(body,"最多六張卡片，各自到期。縮短時間會清除已過期的卡片，手機通知不受影響。",14,0xffbcb1d4,false).setPadding(dp(8),dp(10),dp(8),0);
   LinearLayout settings=strip(body,62,14);box(settings,card,23);
   access=icon(settings,R.drawable.p_key,"通知存取權",violet,54,48,24,null);
   title(stack(settings),"通知存取權",17,white,true);

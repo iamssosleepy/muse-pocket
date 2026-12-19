@@ -897,10 +897,10 @@ typedef struct {int dd,mm,lo,hi,rain,code,wd;} forecast_day;
 typedef struct {
  forecast_day days[7];
  int lat,lon,wx,items,notes,date,clockOffset;
- int64_t place,updated,calendar,notetime,nowsec,stamped;
+ int64_t place,updated,calendar,notetime[6],nowsec,stamped;
  char note[6][188],event[6][188];
  bool mobile,clocked;
- unsigned unread,serial;
+ unsigned unread,serial,retention;
 } pocket;
 static pocket *pk;
 static lv_obj_t *inboxBtn,*counter,*counterLabel;
@@ -910,10 +910,16 @@ static int unread_count(unsigned mask){
  int n=0;while(mask){n+=mask&1;mask>>=1;}return n;
 }
 static void clear_notes(void){
- pk->notes=0;pk->unread=0;memset(pk->note,0,sizeof(pk->note));
+ pk->notes=0;pk->unread=0;memset(pk->notetime,0,sizeof(pk->notetime));memset(pk->note,0,sizeof(pk->note));
 }
 static void expire_notes(int64_t now){
- if(pk->notes&&now-pk->notetime>=3600)clear_notes();
+ unsigned limit=pk->retention?pk->retention:3600;
+ while(pk->notes&&now-pk->notetime[pk->notes-1]>=limit){
+    int i=--pk->notes;
+    memset(pk->note[i],0,sizeof(pk->note[i]));
+    pk->notetime[i]=0;
+    pk->unread&=~(1u<<i);
+ }
 }
 static SemaphoreHandle_t pklock;
 static atomic_int request_page;
@@ -1082,11 +1088,16 @@ void pocket_in(const char *v){
     memset(pk->event,0,sizeof(pk->event));pk->items=0;pk->date=atoi(v+1);pk->calendar=pktime();
  }else if(*v=='E'&&pk->items<6&&strlen(v+1)<188){
     strlcpy(pk->event[pk->items++],v+1,188);
+ }else if(!strcmp(v,"R15")||!strcmp(v,"R30")||!strcmp(v,"R60")){
+    pk->retention=60*atoi(v+1);expire_notes(pktime());
+ }else if(!strcmp(v,"Xn")){
+    clear_notes();
  }else if(*v=='N'&&strlen(v+1)<188&&v[1]){
     expire_notes(pktime());
+    memmove(pk->notetime+1,pk->notetime,5*sizeof(int64_t));
     memmove(&pk->note[1],&pk->note[0],5*188);strlcpy(pk->note[0],v+1,188);
     if(pk->notes<6)pk->notes++;
-    pk->serial++;pk->unread=((pk->unread<<1)|1u)&63u;pk->notetime=pktime();
+    pk->serial++;pk->unread=((pk->unread<<1)|1u)&63u;pk->notetime[0]=pktime();
  }else if(*v=='X'){
     clear_notes();
     memset(pk->event,0,sizeof(pk->event));pk->items=0;pk->calendar=0;
@@ -1193,7 +1204,27 @@ static void pkbutton(lv_event_t *e){
  muse_state_poke();
  pkopen(lv_event_get_current_target(e)==inboxBtn?2:0);
 }
+#include "muse_chat.h"
+extern bool pocket_observing(void);
+extern void pocket_health(uint8_t flags,uint8_t chat,uint8_t battery,uint8_t unread,uint8_t weather,uint8_t items);
+static void pk_health(void){
+ static uint32_t last;
+ if(!pk||!pklock||!pocket_observing()||lv_tick_elaps(last)<1000)return;
+ last=lv_tick_get();
+ muse_chat_status_t status={0};
+ muse_chat_status(&status);
+ muse_power_t power=muse_state_power();
+ int pct=power.battery_pct;
+ if(!xSemaphoreTake(pklock,0))return;
+ uint8_t flags=(power.usb?1:0)|(pk->mobile?2:0)|(pk->updated?4:0)|
+      (muse_state_asleep()?8:0)|(pocket_eco()?16:0);
+ uint8_t unread=unread_count(pk->unread),items=pk->items;
+ uint8_t weather=pk->wx==200?1:pk->wx?2:0;
+ xSemaphoreGive(pklock);
+ pocket_health(flags,status.state,(pct>=0&&pct<=100)?pct:255,unread,weather,items);
+}
 static void pkupdate(lv_timer_t *t){
+ pk_health();
  (void)t;
  if(!pk)return;
  muse_ble_status_t bluetooth;muse_ble_status(&bluetooth);
@@ -1254,13 +1285,13 @@ static void pkupdate(lv_timer_t *t){
  lv_obj_set_flag(counter,LV_OBJ_FLAG_HIDDEN,unread==0);
  if(unread){char num[2]={(char)('0'+unread),0};set_label(counterLabel,num);}
 
- if(!panel){xSemaphoreGive(pklock);return;}
  struct tm tm={0};bool timed=muse_clock_local(&tm);
  if(pk->clocked){time_t stamp=pk->nowsec+(now-pk->stamped)+pk->clockOffset*60;gmtime_r(&stamp,&tm);timed=true;}
  int day=(tm.tm_year+1900)*10000+(tm.tm_mon+1)*100+tm.tm_mday;
  if(pk->calendar&&((timed&&pk->date&&day!=pk->date)||now-pk->calendar>86400)){
     pk->items=0;pk->calendar=0;memset(pk->event,0,sizeof(pk->event));
  }
+ if(!panel){xSemaphoreGive(pklock);return;}
  for(int i=0;i<4;i++){
     lv_obj_set_style_bg_color(tabs[i],lv_color_hex(i==tab?COLOR_ACCENT:COLOR_CARD),0);
     ink(tabimg[i],i==tab?0x110b20:0xd8cbff);
@@ -1287,7 +1318,11 @@ static void pkupdate(lv_timer_t *t){
         lv_obj_align(headsym,LV_ALIGN_TOP_MID,-56,28);
         snprintf(buf,sizeof(buf),"%s   °C%s",pk->mobile?"LOC":"TMS",pk->updated&&now-pk->updated>7200?" !":"");
     }
-    else snprintf(buf,sizeof(buf),"%d / %d",count?idx+1:0,count);
+    else if(tab==2&&count){
+       lv_obj_align(headsym,LV_ALIGN_TOP_MID,-72,42);
+       int minutes=(int)((now-pk->notetime[idx])/60);
+       snprintf(buf,sizeof(buf),"%d / %d   %dm",idx+1,count,minutes);
+    }else snprintf(buf,sizeof(buf),"%d / %d",count?idx+1:0,count);
     set_label(title,buf);
  }
  int xpos[]={-105,-43,0,43,105};

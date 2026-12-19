@@ -23,7 +23,7 @@ path=Path("Muse-Pocket.apk")
 if hashlib.sha256(path.read_bytes()).hexdigest()!=Path('SHA256SUMS').read_text().split()[0]:raise SystemExit("APK 校驗不符")
 print('目標手機',m,n,flush=True)
 with open('/dev/tty') as term:
- print('輸入 YES 安裝 Muse 日常，其他輸入會取消',flush=True)
+ print('輸入 YES 安裝 Muse Pocket，其他輸入會取消',flush=True)
  if term.readline().strip()!='YES':raise SystemExit('已取消')
 print(run('-t',t,'install','--user','0','-r','--no-incremental',str(path)))
 print(run('-t',t,'shell','am','start','--user','0','-n','tw.eric.musepocket/.Main'))
