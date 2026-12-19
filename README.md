@@ -1,6 +1,6 @@
 # Muse Pocket 1.6.0 預覽版
 
-目前建議使用終端 Wi-Fi。這版在手機拔除 USB 後的藍牙網路中繼測試未通過，詳見[驗證紀錄](docs/驗證紀錄.md)。上一版為 [1.5.2](https://github.com/iamssosleepy/muse-pocket/releases/tag/v1.5.2)。
+曾發生兩輪中繼未收到回傳資料。後續透過手機 LTE 連上 Muse，包含熄屏和 Android 模擬未充電的測試，詳見[驗證紀錄](docs/驗證紀錄.md)。上一版為 [1.5.2](https://github.com/iamssosleepy/muse-pocket/releases/tag/v1.5.2)。
 
 Waveshare ESP32-S3-Touch-AMOLED-1.75C（SKU 33691，32 MiB）與 Android 12 以上手機的私人版本。沿用已配對的 Muse，按住說話、放開送出。支援手機藍牙網路中繼、Gemini 朗讀和本機中文備援、七天天氣、行程、通知、省電錶盤、USB 充電桌面、音樂遙控與尋找手機。
 
