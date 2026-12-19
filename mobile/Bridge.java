@@ -184,7 +184,7 @@ public class Bridge extends Service {
   if(!allow(BLUETOOTH_CONNECT)||!allow(BLUETOOTH_SCAN)){report("請先允許附近裝置權限");return;}
   try{
     if(!adapter.isEnabled()){retry("請打開手機藍牙");return;}
-    report("正在搜尋圓錶");
+    report("正在搜尋終端");
     for(BluetoothDevice d:adapter.getBondedDevices())if(DEVICE.equals(d.getName())){attach(d);return;}
     scanner=adapter.getBluetoothLeScanner();
     scanner.startScan(Collections.singletonList(new ScanFilter.Builder().setDeviceName(DEVICE).build()),new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),scan);
@@ -197,7 +197,7 @@ public class Bridge extends Service {
  };
  void attach(BluetoothDevice d){
   stopScan();
-  try{report("正在連接圓錶");gatt=d.connectGatt(this,false,cb,BluetoothDevice.TRANSPORT_LE);h.postDelayed(timeout,25000);}
+  try{report("正在連接終端");gatt=d.connectGatt(this,false,cb,BluetoothDevice.TRANSPORT_LE);h.postDelayed(timeout,25000);}
   catch(Exception ex){retry("無法連線");}
  }
  void secured(BluetoothGatt g){
@@ -215,7 +215,7 @@ public class Bridge extends Service {
     if(state!=BluetoothProfile.STATE_CONNECTED)return;
     try{
      if(g.getDevice().getBondState()==BluetoothDevice.BOND_NONE){
-      report("請在手機輸入圓錶的配對碼");
+      report("請在手機輸入終端的配對碼");
       if(!g.getDevice().createBond()){retry("配對未完成");return;}
      }
      h.removeCallbacks(timeout);h.postDelayed(timeout,65000);secured(g);
@@ -259,10 +259,10 @@ public class Bridge extends Service {
   });}
   public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic c,int code){h.post(()->{
     if(g!=gatt||!sending)return;h.removeCallbacks(timeout);sending=false;
-    if(code!=0){retry("圓錶未接受資料 ("+code+")");return;}
+    if(code!=0){retry("終端未接受資料 ("+code+")");return;}
     delays.reset();
     boolean ordinary=inFlight==null;relay.done(inFlight);inFlight=null;
-    if(ordinary&&messages.isEmpty())report("已送達圓錶   "+LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+    if(ordinary&&messages.isEmpty())report("送達終端   "+LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
     if(!frames.isEmpty()||!ordinary)h.post(Bridge.this::pump);else h.postDelayed(Bridge.this::pump,130);
   });}
  };

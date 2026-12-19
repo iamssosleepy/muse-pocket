@@ -104,9 +104,9 @@ public class Main extends Activity {
   boolean live=Bridge.connected(),busy=Bridge.active!=null&&!live;
   boolean granted=ok(BLUETOOTH_CONNECT)&&ok(BLUETOOTH_SCAN);
   state.setText(Bridge.status);state.setTextColor(live?mint:violet);
-  info.setText(live?Bridge.network()+" · 點頭像左側鈴鐺看通知。":!granted?"請允許附近裝置。若已授權，請確認開啟的是主設定檔的 App。":Bridge.status.contains("配對碼")?"點開手機的藍牙配對通知，輸入錶上的六位數字。":busy?"請將圓錶靠近手機並保持亮屏。首次配對需輸入錶上的六位數字。":"請保持圓錶亮屏。按下連接後，依提示輸入錶上的配對碼。");
+  info.setText(live?Bridge.network()+" · 點頭像左側鈴鐺看通知。":!granted?"請允許附近裝置。若已授權，請確認開啟的是主設定檔的 App。":Bridge.status.contains("配對碼")?"點開手機的藍牙配對通知，輸入終端顯示的六位數字。":busy?"請將終端靠近手機並保持亮屏。首次配對需輸入終端顯示的六位數字。":"請保持終端亮屏。按下連接後，依提示輸入終端顯示的配對碼。");
   auth.setText(enabled?"已允許":"前往設定");
-  connect.setText(live?"立即同步":busy?"重新連線":"連接圓錶");
+  connect.setText(live?"立即同步":busy?"重新連線":"連接終端");
   test.setEnabled(live);test.setAlpha(live?1f:.62f);stop.setEnabled(live||busy);stop.setAlpha(live||busy?1f:.62f);
   if(!autoTried&&hasWindowFocus()&&!getSystemService(KeyguardManager.class).isDeviceLocked()){
     autoTried=true;if(granted&&((!live&&!busy)||(Bridge.active!=null&&Bridge.active.awaitForeground))&&!prefs.getBoolean("paused",false))start();
@@ -130,22 +130,22 @@ public class Main extends Activity {
   top.addView(logo,new LinearLayout.LayoutParams(0,-2,1));
   signal=icon(top,R.drawable.p_bt,"連線狀態",violet,48,48,24,v->notice(Bridge.status));
 
-  icon(top,R.drawable.p_info,"操作說明",violet,48,48,24,v->new AlertDialog.Builder(this).setTitle("如何同步圓錶").setMessage("① 打開藍牙，讓圓錶亮屏並靠近手機。首次連接請允許附近裝置，並在手機輸入錶上的配對碼。\n\n② 點測試卡片，在錶面點四格圖示，再點鈴鐺查看。\n\n③ 選擇下方需要的功能。時間、位置與行程約每 15 分鐘更新。通知只轉送連線後的新訊息。\n\n圓錶拔線後亮度上限 60%，閒置約 15 秒熄屏。手機斷線後會逐步延長重試間隔，最長 5 分鐘，也可以點「重新連線」。\n\n圓錶有 Wi-Fi 時直接連線，離線時透過手機轉送加密連線，可能使用行動數據。支援 Muse、Gemini 和 Open-Meteo。圓錶只暫存通知和行程，附近的人可能看到內容。若有兩份 App，請使用主設定檔的版本。").setPositiveButton("知道了",null).show());
+  icon(top,R.drawable.p_info,"操作說明",violet,48,48,24,v->new AlertDialog.Builder(this).setTitle("如何同步終端").setMessage("① 打開藍牙，讓終端亮屏並靠近手機。首次連接請允許附近裝置，並在手機輸入終端顯示的配對碼。\n\n② 點測試卡片，點終端主畫面左側的鈴鐺查看。\n\n③ 選擇下方需要的功能。時間、位置與行程約每 15 分鐘更新。通知只轉送連線後的新訊息。\n\n終端拔線後亮度上限 60%，閒置約 15 秒熄屏。手機斷線後會逐步延長重試間隔，最長 5 分鐘，也可以點「重新連線」。\n\n終端有 Wi-Fi 時直接連線，離線時透過手機轉送加密連線，可能使用行動數據。支援 Muse、Gemini 和 Open-Meteo。終端只暫存通知和行程，附近的人可能看到內容。若有兩份 App，請使用主設定檔的版本。").setPositiveButton("知道了",null).show());
   LinearLayout hero=strip(body,126,9);hero.getLayoutParams().height=-2;hero.setMinimumHeight(dp(126));
   dial=new Dial();hero.addView(dial,new LinearLayout.LayoutParams(dp(111),dp(111)));
   LinearLayout words=stack(hero);words.setPadding(dp(16),dp(8),0,dp(8));
   title(words,Bridge.DEVICE,13,0xffbdb1d7,false);state=title(words,"尚未連線",20,violet,true);state.setPadding(0,dp(4),0,dp(4));
   info=title(words,"",14,0xffddd6ef,false);
   LinearLayout actions=strip(body,54,13);
-  connect=action(actions,"連接圓錶",violet,bg,1.35f,v->start());
-  test=action(actions,"測試卡片",card,white,1.15f,v->{if(Bridge.example())notice("測試卡片已排入傳送");else notice("請先連接圓錶");});
+  connect=action(actions,"連接終端",violet,bg,1.35f,v->start());
+  test=action(actions,"測試卡片",card,white,1.15f,v->{if(Bridge.example())notice("測試卡片已排入傳送");else notice("請先連接終端");});
   stop=action(actions,"停止",card,0xffffacbd,.75f,v->{prefs.edit().putBoolean("paused",true).apply();stopService(new Intent(this,Bridge.class));});
-  title(body,"同步到圓錶",20,white,true).setPadding(dp(6),dp(24),0,0);
+  title(body,"同步到終端",20,white,true).setPadding(dp(6),dp(24),0,0);
   group=strip(body,288,12);group.getLayoutParams().height=-2;group.setOrientation(LinearLayout.VERTICAL);box(group,card,24);
   option("loc","天氣跟隨手機",ACCESS_COARSE_LOCATION,R.drawable.p_cloud,"使用大致位置，未取得時顯示淡水");
   option("cal","今日行程",READ_CALENDAR,R.drawable.p_cal,"顯示今天尚未結束的六筆行程");
   option("notify","通訊通知",null,R.drawable.p_bell,"顯示 LINE、簡訊和來電等來源");
-  option("detail","顯示訊息內容",null,R.drawable.p_detail,"在錶上顯示標題與摘要");
+  option("detail","顯示訊息內容",null,R.drawable.p_detail,"在終端上顯示標題與摘要");
   LinearLayout settings=strip(body,62,14);box(settings,card,23);
   access=icon(settings,R.drawable.p_key,"通知存取權",violet,54,48,24,null);
   title(stack(settings),"通知存取權",17,white,true);

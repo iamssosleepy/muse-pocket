@@ -3287,7 +3287,12 @@ static void serial_task(void *arg)
             }else if(line&&whole&&(!strcmp(line,"relay.away")||!strcmp(line,"relay.home"))){
                 extern void roam_check(bool);roam_check(!strcmp(line,"relay.away"));
             }else if(line&&whole&&!strcmp(line,"relay.wx")){extern void force_weather(void);force_weather();}
-            else if(line&&whole&&!strcmp(line,"glide?")){extern void pocket_glide_report(void);pocket_glide_report();}
+            else
+#if CONFIG_MUSE_BOARD_WAVESHARE_S3_175C
+            if(line&&whole&&!strcmp(line,"sync?")){extern void pocket_te_report(void);pocket_te_report();}
+            else
+#endif
+            if(line&&whole&&!strcmp(line,"glide?")){extern void pocket_glide_report(void);pocket_glide_report();}
             else if(line&&whole&&!strcmp(line,"relay?")){extern void phone_report(void);phone_report();}
             else if(line&&whole&&(!strcmp(line,"relay.test")||!strcmp(line,"relay.auto"))){
                extern void phone_test(int);phone_test(!strcmp(line,"relay.test")?180:0);
