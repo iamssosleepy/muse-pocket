@@ -3303,6 +3303,10 @@ static void serial_task(void *arg)
             else if(line&&whole&&!strcmp(line,"relay?")){extern void phone_report(void);phone_report();}
             else if(line&&whole&&(!strcmp(line,"relay.test")||!strcmp(line,"relay.auto"))){
                extern void phone_test(int);phone_test(!strcmp(line,"relay.test")?180:0);
+            }else if(line&&whole&&!strcmp(line,"market?")){extern void pocket_quote_report(void);pocket_quote_report();}
+            else if(line&&whole&&!strcmp(line,"memo?")){
+              extern int pocket_memo_status(int);
+              printf("@memo state=%d err=%d slots=%d,%d,%d\n",pocket_memo_status(3),pocket_memo_status(5),pocket_memo_status(0),pocket_memo_status(1),pocket_memo_status(2));fflush(stdout);
             }else if(line&&whole&&!strcmp(line,"desk?")){extern void pocket_report(void);pocket_report();}
             else if(line&&whole&&!strncmp(line,"desk=",5)){extern void pocket_debug(int);pocket_debug(atoi(line+5));}
             else if(line && !strncmp(line,"tw.api=",7)){extern void tw_install(const char*);if(whole)tw_install(line+7);}

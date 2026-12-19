@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 
 // No IP, port or URL supplied by the peer. SDK terminates TLS on the watch.
 final class PhoneRelay {
- static final String[] DEST={"api.muse.ai","hatch.metaaivm.com","generativelanguage.googleapis.com","api.open-meteo.com","hatch-api.meta.ai"};
+ static final String[] DEST={"api.muse.ai","hatch.metaaivm.com","generativelanguage.googleapis.com","api.open-meteo.com","hatch-api.meta.ai","openapi.twse.com.tw","openapi.taifex.com.tw"};
  static final int BLOCK=232;
  final Consumer<Runnable> main;
  final Consumer<byte[]> send;

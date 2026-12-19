@@ -1,11 +1,13 @@
-# Muse Pocket 1.7.0 預覽版
+# Muse Pocket 1.8.0 預覽版
+
+1.8 加入台股加權指數、美元／日圓／人民幣兌新台幣每日參考匯率和終端本機語音備忘錄。
 
 先在 Android 選擇終端，之後會記住配對。打開「連線診斷」可查看 Muse、網路路徑與天氣來源。外出中繼的測試條件及限制見[驗證紀錄](docs/驗證紀錄.md)。
 
 Waveshare ESP32-S3-Touch-AMOLED-1.75C（SKU 33691，32 MiB）與 Android 12 以上手機的私人版本。沿用已配對的 Muse，按住說話、放開送出。支援手機藍牙網路中繼、Gemini 朗讀和本機中文備援、七天天氣、行程、通知、省電錶盤、USB 充電桌面、音樂遙控與尋找手機。
 
 - [操作與權限](docs/使用說明.md) · [實機驗證](docs/驗證紀錄.md) · [編譯](Build.md)
-- [下載預覽版](https://github.com/iamssosleepy/muse-pocket/releases/tag/v1.7.0)。保留原廠備份、簽章私鑰和帳號金鑰於本機。韌體只含應用分區，無法單獨還原整台終端。
+- [下載預覽版](https://github.com/iamssosleepy/muse-pocket/releases/tag/v1.8.0)。保留原廠備份、簽章私鑰和帳號金鑰於本機。韌體只含應用分區，無法單獨還原整台終端。
 - 搜尋清單只列出名稱符合 `MuseGadget-XXXXXX` 的裝置，連線使用已選擇的藍牙位址。配對時請核對終端上的六位數字。
 - 在專案根目錄執行 `bash android.sh`。macOS 需 JDK 17、Android SDK 36 及 Build Tools 36.0.0。未提供原簽章時會建立新簽章，無法直接更新既有 App。
 - 韌體以 Meta SDK 為基底，已把語音、雲端與日常功能合併至同一份 esp32 目錄。連結設定由 main/CMakeLists.txt 載入，使用 ESP-IDF 的 TCP loopback。保留 TLS 憑證驗證。
@@ -36,3 +38,9 @@ python3 tests/test_voice.py esp32/components/muse/offline/speech.c "$IDF_PATH/co
 ## 本機測試
 
 使用 JDK 17、Python 3、C 與 C++ 編譯器執行 `sh tests/check.sh`。測試涵蓋終端選擇、狀態解析、中繼順序、卡片到期與喚醒邏輯。詳見[通訊格式](docs/protocol.md)。
+
+## 行情及備忘錄
+
+Android 模擬器畫面，行情為測試當時的收盤及參考資料。
+
+![大盤與匯率](docs/market.png) ![語音備忘錄操作](docs/memo.png)

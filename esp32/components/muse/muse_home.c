@@ -1125,13 +1125,317 @@ static lv_obj_t *pklab(lv_obj_t *parent,int w,int y,uint32_t color){
  lv_label_set_long_mode(l,LV_LABEL_LONG_MODE_DOTS);lv_obj_set_height(l,32);
  lv_obj_align(l,LV_ALIGN_TOP_MID,0,y);lv_obj_remove_flag(l,LV_OBJ_FLAG_CLICKABLE);return l;
 }
+static const uint8_t bit_market[]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,1,33,189,211,210,212,212,212,214,215,213,212,89,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,83,255,255,255,255,255,255,255,255,255,255,193,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,5,99,126,124,125,129,116,183,251,247,253,184,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,45,224,255,255,255,186,0,0,0,0,0,0,0,0,0,0,0,3,4,1,0,0,0,0,0,4,4,9,0,68,246,255,197,178,255,183,0,0,0,0,0,0,0,0,0,0,2,0,0,0,1,0,0,0,0,0,4,0,64,242,255,214,16,146,255,182,0,0,0,0,0,0,0,0,0,4,0,75,145,14,0,2,0,0,0,4,0,64,242,255,211,27,0,160,255,182,0,0,0,0,0,0,0,0,4,0,64,244,255,191,11,0,2,0,4,0,64,242,255,211,24,0,1,156,255,182,0,0,0,0,0,0,0,4,0,64,243,255,255,255,190,10,0,6,0,64,242,255,211,24,0,7,0,155,255,181,0,0,0,0,0,0,4,0,64,242,255,202,108,253,255,190,13,0,65,242,255,211,24,0,3,4,0,162,254,188,0,0,0,0,0,4,0,64,242,255,211,27,0,90,252,255,182,79,244,255,211,24,0,3,0,4,0,116,255,145,0,0,0,0,4,0,64,242,255,211,24,0,7,0,88,252,255,255,255,211,24,0,3,0,0,0,0,1,53,7,0,0,0,4,0,64,242,255,211,24,0,3,0,5,0,88,253,255,212,25,0,3,0,0,0,0,0,0,0,0,0,0,4,0,64,242,255,211,24,0,3,0,0,0,4,0,93,173,29,0,3,0,0,0,0,0,0,0,3,1,0,2,0,64,242,255,211,24,0,3,0,0,0,0,0,2,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,70,241,255,211,24,0,3,0,0,0,0,0,0,0,3,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,147,255,212,25,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,19,112,30,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,4,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+static const lv_image_dsc_t img_market={.header={.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,.w=30,.h=30,.stride=30},.data_size=900,.data=bit_market};
+static const uint8_t bit_memo[]={0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,28,119,175,178,128,40,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,78,235,255,255,255,255,246,102,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,1,43,249,255,243,173,166,236,255,255,66,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,165,255,232,52,0,0,35,217,254,195,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,9,224,254,129,0,7,7,0,96,255,243,27,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,18,235,255,92,2,4,3,2,62,255,253,41,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,17,234,255,96,0,4,3,0,66,255,252,39,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,17,234,255,95,0,4,3,0,65,255,252,39,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,17,234,255,95,0,4,3,0,65,255,252,39,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,17,234,255,95,0,4,3,0,65,255,252,39,0,2,0,0,0,0,0,0,0,0,0,0,0,0,3,3,2,0,17,234,255,95,0,4,3,0,65,255,252,39,0,2,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,17,234,255,96,0,4,3,0,66,255,252,39,0,0,0,0,0,0,0,0,0,0,0,0,0,5,61,66,17,0,19,235,255,92,2,4,3,1,63,255,253,41,0,11,66,66,11,0,1,0,0,0,0,1,0,15,243,255,74,0,14,228,254,118,0,8,8,0,86,255,246,33,0,47,255,255,38,0,2,0,0,0,0,1,0,0,205,253,108,1,0,176,255,222,30,0,0,16,203,253,205,3,1,79,253,229,12,0,1,0,0,0,0,0,4,0,158,254,181,0,1,58,255,255,228,143,136,217,255,255,84,0,0,151,254,187,0,2,0,0,0,0,0,0,3,0,75,255,250,49,0,0,102,249,255,255,255,255,255,128,0,1,26,239,255,106,0,4,0,0,0,0,0,0,0,2,2,203,255,197,2,3,0,51,152,205,208,161,65,0,5,0,172,255,226,12,1,1,0,0,0,0,0,0,0,3,0,58,255,255,166,6,0,0,0,2,3,0,0,0,0,142,255,255,84,0,3,0,0,0,0,0,0,0,0,0,3,0,109,255,255,200,68,0,0,0,0,0,0,55,183,255,255,137,0,3,0,0,0,0,0,0,0,0,0,0,0,4,0,107,248,255,255,197,137,101,98,132,189,253,255,255,131,0,3,1,0,0,0,0,0,0,0,0,0,0,0,0,3,0,54,184,255,255,255,255,255,255,255,255,197,71,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,61,132,190,250,251,199,140,71,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,4,0,0,32,252,255,59,0,0,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,27,252,255,54,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,66,155,155,171,251,252,181,155,157,83,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,2,0,225,255,255,255,255,255,255,255,255,253,10,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,89,180,180,183,186,186,183,180,182,108,1,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+static const lv_image_dsc_t img_memo={.header={.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,.w=30,.h=30,.stride=30},.data_size=900,.data=bit_memo};
+static const uint8_t bit_playmemo[]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,33,3,0,4,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,137,197,41,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,125,255,243,120,5,0,4,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,127,253,252,255,201,57,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,250,251,255,254,137,11,0,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,253,254,255,215,73,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,251,255,255,157,22,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,255,253,253,255,229,91,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,255,255,255,251,255,255,176,34,0,1,2,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,255,255,255,255,254,252,255,240,108,0,0,4,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,255,255,255,255,255,255,252,255,255,191,47,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,255,255,255,255,255,255,255,254,252,255,248,141,14,2,1,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,255,255,255,255,255,255,255,255,251,255,255,170,18,2,1,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,255,255,255,255,255,255,253,254,255,215,72,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,255,255,255,255,254,251,255,254,137,11,0,3,1,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,255,255,255,252,255,255,201,57,0,0,3,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,255,254,252,255,246,120,5,0,4,1,0,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,255,255,252,255,255,184,43,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,255,253,252,255,235,101,0,0,4,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,127,255,251,251,255,255,166,29,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,127,253,249,255,223,84,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,124,255,255,150,20,0,3,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,139,220,65,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,49,17,0,4,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+static const lv_image_dsc_t img_playmemo={.header={.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,.w=30,.h=30,.stride=30},.data_size=900,.data=bit_playmemo};
+static const uint8_t bit_trashmemo[]={0,0,0,0,0,0,0,0,0,0,2,4,4,4,4,4,4,4,4,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,25,93,94,95,95,95,95,94,95,36,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,2,0,205,255,255,255,255,255,255,255,255,233,8,1,1,0,0,0,0,0,0,0,0,0,1,4,4,4,4,4,6,4,145,236,235,238,238,238,238,236,238,170,8,5,4,4,4,4,4,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,13,130,156,157,159,158,156,156,157,152,152,152,152,152,152,152,152,157,156,156,158,159,158,156,139,22,1,1,4,0,87,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,121,0,5,1,1,23,161,185,231,251,226,185,186,185,185,185,185,185,185,185,185,185,185,186,185,218,251,239,184,169,36,0,2,0,0,0,0,0,184,255,151,0,0,0,0,0,0,0,0,0,0,0,0,0,0,118,255,212,0,0,0,0,0,0,0,1,6,2,171,255,179,2,4,2,0,0,0,2,2,0,0,0,2,6,2,149,255,198,2,4,2,0,0,0,0,0,4,0,156,255,187,0,4,0,34,144,51,0,0,34,144,51,0,6,0,158,255,185,0,2,0,0,0,0,0,0,4,0,137,255,207,0,4,0,151,255,183,0,0,151,255,183,0,5,0,180,255,167,0,3,0,0,0,0,0,0,4,0,124,255,215,1,3,0,157,251,185,0,0,157,251,185,0,4,0,188,255,155,0,4,0,0,0,0,0,0,4,0,103,255,232,15,0,0,155,255,184,0,0,155,255,184,0,2,0,209,255,134,0,4,0,0,0,0,0,0,4,0,93,255,237,21,0,0,156,255,185,0,0,156,255,185,0,2,4,216,255,123,0,4,0,0,0,0,0,0,3,0,70,255,252,37,0,0,156,255,185,0,0,156,255,185,0,0,16,233,255,101,0,4,0,0,0,0,0,0,3,0,62,255,253,46,0,0,156,255,185,0,0,156,255,185,0,0,23,239,255,92,0,4,0,0,0,0,0,0,2,0,42,253,255,64,0,0,156,255,185,0,0,156,255,185,0,0,38,252,255,68,0,3,0,0,0,0,0,0,2,0,35,249,255,77,0,0,155,255,184,0,0,155,255,184,0,0,49,253,254,60,0,3,0,0,0,0,0,0,1,0,18,235,255,95,0,0,159,251,187,0,0,159,251,187,0,0,65,255,253,40,0,2,0,0,0,0,0,0,1,0,13,228,255,110,0,0,142,255,174,0,0,142,255,174,0,0,80,255,247,33,0,2,0,0,0,0,0,0,1,0,0,213,255,125,1,3,21,113,34,1,1,21,113,34,2,1,95,255,235,17,0,1,0,0,0,0,0,0,1,1,0,202,255,144,0,4,0,0,0,0,0,0,0,0,4,0,113,255,225,11,0,1,0,0,0,0,0,0,0,2,0,185,255,158,0,4,2,4,2,0,0,2,4,2,4,0,127,255,212,0,0,1,0,0,0,0,0,0,0,3,0,176,251,232,212,212,212,212,212,212,212,212,212,212,212,212,228,251,204,0,1,0,0,0,0,0,0,0,0,4,0,143,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,176,0,3,0,0,0,0,0,0,0,0,1,0,22,118,126,126,126,126,126,126,126,126,126,126,126,126,126,126,123,33,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,4,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,2,0,0,0,0,0,0};
+static const lv_image_dsc_t img_trashmemo={.header={.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,.w=30,.h=30,.stride=30},.data_size=900,.data=bit_trashmemo};
+static const uint8_t bit_stopmemo[]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,3,0,0,0,0,0,0,0,0,0,0,0,2,0,0,15,17,17,17,17,17,17,17,17,17,17,17,17,16,0,0,2,0,0,0,0,0,0,0,0,0,2,0,56,186,233,237,238,238,238,238,238,238,238,238,238,238,237,235,196,75,0,2,0,0,0,0,0,0,0,3,1,54,245,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,78,0,3,0,0,0,0,0,0,2,0,192,255,249,254,254,254,254,254,254,254,254,254,254,254,254,254,254,250,255,220,6,1,1,0,0,0,0,1,0,14,238,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,37,0,2,0,0,0,0,1,0,18,238,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,40,0,2,0,0,0,0,1,0,17,238,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,1,0,17,238,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,1,0,17,238,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,1,0,17,238,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,1,0,17,238,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,1,0,17,238,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,1,0,17,238,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,1,0,17,238,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,1,0,17,238,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,1,0,17,238,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,1,0,17,237,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,1,0,16,239,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,255,39,0,2,0,0,0,0,0,2,1,203,255,250,255,254,254,254,254,254,254,254,254,254,254,254,254,255,251,253,229,10,1,1,0,0,0,0,0,3,0,72,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,98,0,3,0,0,0,0,0,0,0,2,0,80,212,250,254,254,255,255,255,255,255,255,255,255,254,254,252,221,102,0,2,0,0,0,0,0,0,0,0,0,2,0,2,36,39,39,39,39,39,39,39,39,39,39,39,39,38,7,0,2,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+static const lv_image_dsc_t img_stopmemo={.header={.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,.w=30,.h=30,.stride=30},.data_size=900,.data=bit_stopmemo};
+static const uint8_t bit_okmemo[]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,4,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,69,140,21,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,64,243,255,120,0,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,64,242,255,210,36,1,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,64,242,255,211,24,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,64,242,255,211,24,0,3,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,64,242,255,211,24,0,3,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,4,0,64,242,255,211,24,0,3,0,0,0,0,0,0,0,24,7,0,2,0,0,0,0,0,0,0,0,0,4,0,64,242,255,211,24,0,3,0,0,0,0,0,3,0,55,241,195,11,0,2,0,0,0,0,0,0,0,4,0,64,242,255,211,24,0,3,0,0,0,0,0,0,3,0,68,255,255,190,10,0,2,0,0,0,0,0,4,0,64,242,255,211,24,0,3,0,0,0,0,0,0,0,0,2,0,89,252,255,190,10,0,2,0,0,0,4,0,64,242,255,211,24,0,3,0,0,0,0,0,0,0,0,0,0,3,0,88,252,255,190,10,0,2,0,4,0,64,242,255,211,24,0,3,0,0,0,0,0,0,0,0,0,0,0,0,5,0,88,252,255,190,10,0,6,0,64,242,255,211,24,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,0,88,252,255,190,13,0,65,242,255,211,24,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,0,88,252,255,182,79,244,255,211,24,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,0,88,252,255,255,255,211,24,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,0,88,253,255,212,25,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,93,173,29,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+static const lv_image_dsc_t img_okmemo={.header={.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,.w=30,.h=30,.stride=30},.data_size=900,.data=bit_okmemo};
+static const uint8_t bit_recordmemo[]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,2,3,3,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,0,0,0,0,0,0,2,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,12,42,65,65,46,16,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,74,167,228,254,255,255,255,234,177,85,5,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,45,191,255,255,255,255,253,253,255,255,255,255,207,62,0,3,0,0,0,0,0,0,0,0,0,0,0,4,0,86,245,255,252,252,254,254,255,255,255,254,252,252,255,253,110,0,4,0,0,0,0,0,0,0,0,0,3,0,85,255,255,252,255,255,255,255,255,255,255,255,255,255,252,253,255,112,0,3,0,0,0,0,0,0,0,2,0,41,248,254,253,255,255,255,255,255,255,255,255,255,255,255,255,254,251,255,65,0,3,0,0,0,0,0,0,2,2,197,255,252,255,255,255,255,255,255,255,255,255,255,255,255,255,255,252,254,221,12,1,1,0,0,0,0,3,0,71,255,252,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,251,255,102,0,4,0,0,0,0,3,0,169,254,251,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,252,254,199,0,2,0,0,0,1,0,11,232,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,250,30,0,2,0,0,2,0,43,255,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,253,255,71,0,3,0,0,3,0,66,255,253,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,251,255,96,0,4,0,0,3,0,67,255,253,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,251,255,97,0,4,0,0,2,0,47,255,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,252,255,75,0,3,0,0,1,0,15,237,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,255,252,36,0,2,0,0,0,3,0,180,254,252,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,253,254,208,1,1,0,0,0,0,4,0,83,255,252,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,251,255,115,0,4,0,0,0,0,1,1,7,213,255,252,255,255,255,255,255,255,255,255,255,255,255,255,255,255,253,253,234,20,1,1,0,0,0,0,0,3,0,57,255,252,254,255,255,255,255,255,255,255,255,255,255,255,255,254,250,255,84,0,3,0,0,0,0,0,0,0,3,0,110,255,252,253,255,255,255,255,255,255,255,255,255,255,253,251,255,138,0,3,0,0,0,0,0,0,0,0,0,4,0,112,255,255,251,253,254,255,255,255,255,254,253,251,255,255,137,0,3,1,0,0,0,0,0,0,0,0,0,0,4,0,69,215,255,255,255,253,251,251,252,255,255,255,228,88,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,12,104,196,247,255,255,255,255,251,204,116,21,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,32,68,95,95,73,38,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,4,1,0,0,0,0,0,0,0,4,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,3,4,4,3,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+static const lv_image_dsc_t img_recordmemo={.header={.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,.w=30,.h=30,.stride=30},.data_size=900,.data=bit_recordmemo};
+// Public daily reference series. Keep trading dates separate across exchanges.
+#include <errno.h>
+#include <math.h>
+typedef struct {
+ int day,fxday;
+ double index,points,pct,usd,jpy,cny;
+ bool index_error,fx_error;
+} pk_market;
+static const char *market_field(cJSON *item,const char *name){
+ cJSON *v=cJSON_GetObjectItemCaseSensitive(item,name);
+ return cJSON_IsString(v)?v->valuestring:"";
+}
+static int market_date(const char *s){
+ int n=strlen(s);
+ if(n!=7&&n!=8)return 0;
+ for(int i=0;i<n;i++)if(s[i]<'0'||s[i]>'9')return 0;
+ int v=atoi(s)+(n==7?19110000:0),y=v/10000,m=v/100%100,d=v%100;
+ static const int days[]={0,31,28,31,30,31,30,31,31,30,31,30,31};
+ if(y<2000||y>=2100||m<1||m>12||d<1||d>days[m]+(m==2&&y%4==0))return 0;
+ return v;
+}
+static double market_number(const char *s){
+ if(!*s)return NAN;
+ char *end=NULL;errno=0;
+ double d=strtod(s,&end);
+ return errno||*end||!isfinite(d)||fabs(d)>10000000?NAN:d;
+}
+static bool market_parse(pk_market *out,cJSON *rows,bool fx){
+ bool ok=false;
+ if(!cJSON_IsArray(rows))return false;
+ cJSON *row;
+ cJSON_ArrayForEach(row,rows){
+    if(!cJSON_IsObject(row))continue;
+    if(fx){
+       int date=market_date(market_field(row,"Date"));
+       if(!date||date<out->fxday)continue;
+       double usd=market_number(market_field(row,"USD/NTD"));
+       double cny=market_number(market_field(row,"RMB/NTD"));
+       double yen=market_number(market_field(row,"USD/JPY"));
+       if(!(usd>0&&usd<1000&&cny>0&&cny<1000&&yen>1&&yen<10000))continue;
+       out->fxday=date;out->usd=usd;out->jpy=usd/yen;out->cny=cny;ok=true;
+    }else{
+       if(strcmp(market_field(row,"指數"),"發行量加權股價指數"))continue;
+       int date=market_date(market_field(row,"日期"));
+       double index=market_number(market_field(row,"收盤指數"));
+       double points=market_number(market_field(row,"漲跌點數"));
+       double pct=market_number(market_field(row,"漲跌百分比"));
+       const char *sign=market_field(row,"漲跌");
+       if(!date||date<out->day||!(index>0)||!isfinite(points)||!isfinite(pct))continue;
+       if(strcmp(sign,"+")&&strcmp(sign,"-")&&(points!=0||pct!=0))continue;
+       int direction=*sign=='-'?-1:1;
+       out->day=date;out->index=index;out->points=direction*fabs(points);out->pct=direction*fabs(pct);ok=true;
+    }
+ }
+ return ok;
+}
+// End of portable market parser.
+static pk_market market;
+static atomic_bool marketBusy;
+static TaskHandle_t marketTask;
+static int64_t marketDue;
+// Public TWCA trust anchors from ESP-IDF 6.0.3 cacrt_all.pem, specific to the TWSE endpoint.
+const char pocket_twse_ca[] =
+"-----BEGIN CERTIFICATE-----\n"
+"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\n"
+"-----END CERTIFICATE-----\n"
+"-----BEGIN CERTIFICATE-----\n"
+"MIIFQTCCAymgAwIBAgICDL4wDQYJKoZIhvcNAQELBQAwUTELMAkGA1UEBhMCVFcxEjAQBgNVBAoT\n"
+"CVRBSVdBTi1DQTEQMA4GA1UECxMHUm9vdCBDQTEcMBoGA1UEAxMTVFdDQSBHbG9iYWwgUm9vdCBD\n"
+"QTAeFw0xMjA2MjcwNjI4MzNaFw0zMDEyMzExNTU5NTlaMFExCzAJBgNVBAYTAlRXMRIwEAYDVQQK\n"
+"EwlUQUlXQU4tQ0ExEDAOBgNVBAsTB1Jvb3QgQ0ExHDAaBgNVBAMTE1RXQ0EgR2xvYmFsIFJvb3Qg\n"
+"Q0EwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQCwBdvI64zEbooh745NnHEKH1Jw7W2C\n"
+"nJfF10xORUnLQEK1EjRsGcJ0pDFfhQKX7EMzClPSnIyOt7h52yvVavKOZsTuKwEHktSz0ALfUPZV\n"
+"r2YOy+BHYC8rMjk1Ujoog/h7FsYYuGLWRyWRzvAZEk2tY/XTP3VfKfChMBwqoJimFb3u/Rk28OKR\n"
+"Q4/6ytYQJ0lM793B8YVwm8rqqFpD/G2Gb3PpN0Wp8DbHzIh1HrtsBv+baz4X7GGqcXzGHaL3SekV\n"
+"tTzWoWH1EfcFbx39Eb7QMAfCKbAJTibc46KokWofwpFFiFzlmLhxpRUZyXx1EcxwdE8tmx2RRP1W\n"
+"KKD+u4ZqyPpcC1jcxkt2yKsi2XMPpfRaAok/T54igu6idFMqPVMnaR1sjjIsZAAmY2E2TqNGtz99\n"
+"sy2sbZCilaLOz9qC5wc0GZbpuCGqKX6mOL6OKUohZnkfs8O1CWfe1tQHRvMq2uYiN2DLgbYPoA/p\n"
+"yJV/v1WRBXrPPRXAb94JlAGD1zQbzECl8LibZ9WYkTunhHiVJqRaCPgrdLQABDzfuBSO6N+pjWxn\n"
+"kjMdwLfS7JLIvgm/LCkFbwJrnu+8vyq8W8BQj0FwcYeyTbcEqYSjMq+u7msXi7Kx/mzhkIyIqJdI\n"
+"zshNy/MGz19qCkKxHh53L46g5pIOBvwFItIm4TFRfTLcDwIDAQABoyMwITAOBgNVHQ8BAf8EBAMC\n"
+"AQYwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAgEAXzSBdu+WHdXltdkCY4QWwa6g\n"
+"cFGn90xHNcgL1yg9iXHZqjNB6hQbbCEAwGxCGX6faVsgQt+i0trEfJdLjbDorMjupWkEmQqSpqsn\n"
+"LhpNgb+E1HAerUf+/UqdM+DyucRFCCEK2mlpc3INvjT+lIutwx4116KD7+U4x6WFH6vPNOw/KP4M\n"
+"8VeGTslV9xzU2KV9Bnpv1d8Q34FOIWWxtuEXeZVFBs5fzNxGiWNoRI2T9GRwoD2dKAXDOXC4Ynsg\n"
+"/eTb6QihuJ49CcdP+yz4k3ZB3lLg4VfSnQO8d57+nile98FRYB/e2guyLXW3Q0iT5/Z5xoRdgFlg\n"
+"lPx4mI88k1HtQJAH32RjJMtOcQWh15QaiDLxInQirqWm2BJpTGCjAu4r7NRjkgtevi92a6O2JryP\n"
+"A9gK8kxkRr05YuWW6zRjESjMlfGt7+/cgFhI6Uu46mWs6fyAtbXIRfmswZ/ZuepiiI7E8UuDEq3m\n"
+"i4TWnsLrgxifarsbJGAzcMzs9zLzXNl5fe+epP7JI8Mk7hWSsT2RTyaGvWZzJBPqpK5jwa19hAM8\n"
+"EHiGG3njxPPyBJUgriOCxLM6AGK/5jYk4Ve6xx6QddVfP5VhK8E7zeWzaGHQRiapIVJpLesux+t3\n"
+"zqY6tQMzT3bR51xUAV3LePTJDL/PEo4XLSNolOer/qmyKwbQBM0=\n"
+"-----END CERTIFICATE-----\n"
+;
+static bool market_fetch(pk_market *dst,bool fx){
+ const char *url=fx?"https://openapi.taifex.com.tw/v1/DailyForeignExchangeRates":"https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX";
+ int cap=fx?32768:98304,used=0,status=0;
+ char *buffer=heap_caps_malloc(cap+1,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+ if(!buffer)return false;
+ esp_http_client_config_t cfg={.url=url,.crt_bundle_attach=esp_crt_bundle_attach,.disable_auto_redirect=true,.buffer_size=2048,.timeout_ms=12000};
+ if(!fx){cfg.crt_bundle_attach=NULL;cfg.cert_pem=pocket_twse_ca;}
+ esp_http_client_handle_t h=esp_http_client_init(&cfg);
+ bool complete=false,ok=false;
+ if(h&&esp_http_client_open(h,0)==ESP_OK){
+   esp_http_client_fetch_headers(h);status=esp_http_client_get_status_code(h);
+   while(status==200&&used<cap){
+     int n=esp_http_client_read(h,buffer+used,cap-used>2048?2048:cap-used);
+     if(n>0)used+=n;
+     if(esp_http_client_is_complete_data_received(h)){complete=true;break;}
+     if(n<=0)break;
+   }
+ }
+ if(h&&status==0){
+    int err=0,flags=0;
+    esp_http_client_get_and_clear_last_tls_error(h,&err,&flags);
+    printf("@quote tls=%d flags=%d errno=%d\n",err,flags,esp_http_client_get_errno(h));
+ }
+ if(h)esp_http_client_cleanup(h);
+ if(status==200&&complete&&used>0){
+   buffer[used]=0;
+   cJSON *rows=cJSON_ParseWithOpts(buffer,NULL,true);
+   ok=market_parse(dst,rows,fx);
+   cJSON_Delete(rows);
+ }
+ free(buffer);
+ printf("@quote source=%d http=%d bytes=%d valid=%d\n",fx,status,used,ok);
+ return ok;
+}
+static void market_worker(void *arg){
+ for(;;){
+   ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
+   xSemaphoreTake(pklock,portMAX_DELAY);pk_market next=market;xSemaphoreGive(pklock);
+   next.fx_error=!market_fetch(&next,true);
+   xSemaphoreTake(pklock,portMAX_DELAY);market=next;xSemaphoreGive(pklock);
+   next.index_error=!market_fetch(&next,false);
+   xSemaphoreTake(pklock,portMAX_DELAY);market=next;
+   marketDue=pktime()+((next.fx_error||next.index_error)?300:3600);
+   xSemaphoreGive(pklock);atomic_store(&marketBusy,false);
+ }
+}
+static void market_load(void){
+ if(marketBusy||pktime()<marketDue||fetching)return;
+ if(!marketTask)xTaskCreateWithCaps(market_worker,"quotes",16384,NULL,2,&marketTask,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+ if(marketTask){marketBusy=true;xTaskNotifyGive(marketTask);}
+ else{marketDue=pktime()+60;market.index_error=market.fx_error=true;}
+}
+void pocket_quote_report(void){
+ if(!pk||!pklock)return;
+ xSemaphoreTake(pklock,portMAX_DELAY);
+ printf("@market busy=%d day=%d index=%.2f change=%.2f pct=%.2f fxday=%d usd=%.3f jpy=%.5f cny=%.5f errors=%d\n",
+ (int)marketBusy,market.day,market.index,market.points,market.pct,market.fxday,market.usd,market.jpy,market.cny,market.index_error+market.fx_error);
+ xSemaphoreGive(pklock);fflush(stdout);
+}
+extern int pocket_memo_status(int);
+extern void pocket_memo_action(int,int);
+static int memoSlot;
+static uint32_t confirmUntil;
+static lv_obj_t *extra[2],*extraIcon[2],*quoteView,*memoView,*quoteText[11],*memoText[3],*memoKeys[3],*memoPics[3];
+static const lv_image_dsc_t *extraImages[]={&img_market,&img_memo,&img_recordmemo,&img_next,&img_trashmemo};
+static void extra_leave(void){
+ if(tab==5)pocket_memo_action(0,0);
+ confirmUntil=0;
+}
+static void extra_press(int k){
+ if(k==10||k==11){
+    extra_leave();dock=false;tab=k-6;idx=0;
+    if(tab==5)pocket_memo_action(memoSlot,1);
+    return;
+ }
+ if(tab!=5)return;
+ int state=pocket_memo_status(3),n=pocket_memo_status(memoSlot);
+ if(state){
+    if(k==12)pocket_memo_action(0,0);
+    return;
+ }
+ if(k==13){memoSlot=(memoSlot+1)%3;confirmUntil=0;return;}
+ if(k==12){
+    confirmUntil=0;
+    if(n==-2)pocket_memo_action(memoSlot,1);
+    else if(n>=0)pocket_memo_action(memoSlot,n?4:7);
+ }else if(k==14&&n>0){
+    if(confirmUntil&&(int32_t)(confirmUntil-lv_tick_get())>0){
+       confirmUntil=0;pocket_memo_action(memoSlot,6);
+    }else confirmUntil=lv_tick_get()+3500;
+ }
+}
+static lv_obj_t *market_text(lv_obj_t *p,int x,int y,int width,const lv_font_t *font,uint32_t color){
+ lv_obj_t *l=pklab(p,width,y,color);
+ lv_obj_set_style_text_font(l,font,0);lv_obj_set_height(l,38);
+ lv_obj_align(l,LV_ALIGN_TOP_MID,x,y);
+ return l;
+}
+static void extra_create(void){
+ quoteView=lv_obj_create(panel);memoView=lv_obj_create(panel);
+ lv_obj_t *views[]={quoteView,memoView};
+ for(int i=0;i<2;i++){
+    lv_obj_t *o=views[i];lv_obj_remove_style_all(o);lv_obj_set_size(o,466,325);
+    lv_obj_remove_flag(o,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(o,lv_color_hex(0x0c0916),0);lv_obj_set_style_bg_opa(o,255,0);
+    lv_obj_add_flag(o,LV_OBJ_FLAG_HIDDEN);
+ }
+ quoteText[0]=market_text(quoteView,0,38,250,&lv_font_montserrat_16,0xc6b1ff);
+ quoteText[1]=market_text(quoteView,0,67,330,&lv_font_montserrat_28,0xffffff);
+ quoteText[2]=market_text(quoteView,0,109,355,&lv_font_montserrat_20,COLOR_OK);
+ quoteText[3]=market_text(quoteView,0,156,330,&lv_font_montserrat_16,0xc6b1ff);
+ const char *currencies[]={"USD","JPY","CNY"};
+ for(int i=0;i<3;i++){
+    int y=187+i*39;
+    lv_obj_t *bar=lv_obj_create(quoteView);lv_obj_remove_style_all(bar);
+    lv_obj_set_size(bar,320,35);lv_obj_align(bar,LV_ALIGN_TOP_MID,0,y);
+    lv_obj_set_style_radius(bar,17,0);lv_obj_set_style_bg_color(bar,lv_color_hex(0x211a37),0);
+    lv_obj_set_style_bg_opa(bar,255,0);lv_obj_remove_flag(bar,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+    quoteText[4+i]=market_text(quoteView,-104,y+5,76,&lv_font_montserrat_20,0xd7c8ff);
+    set_label(quoteText[4+i],currencies[i]);
+    quoteText[7+i]=market_text(quoteView,45,y+5,182,&lv_font_montserrat_20,0xffffff);
+    lv_obj_set_style_text_align(quoteText[7+i],LV_TEXT_ALIGN_RIGHT,0);
+ }
+ quoteText[10]=market_text(quoteView,0,303,260,&lv_font_montserrat_14,0xc6b1ff);
+ memoText[0]=market_text(memoView,0,54,265,&lv_font_montserrat_20,0xc6b1ff);
+ memoText[1]=market_text(memoView,0,117,288,&lv_font_montserrat_28,0xffffff);
+ memoText[2]=market_text(memoView,0,170,316,&lv_font_montserrat_16,0xd5c8ff);
+}
+static void extra_render(void){
+ lv_obj_set_flag(quoteView,LV_OBJ_FLAG_HIDDEN,tab!=4);
+ lv_obj_set_flag(memoView,LV_OBJ_FLAG_HIDDEN,tab!=5);
+ for(int i=0;i<2;i++){
+    lv_obj_set_style_bg_color(extra[i],lv_color_hex(tab==4+i?COLOR_ACCENT:COLOR_CARD),0);
+    ink(extraIcon[i],tab==4+i?0x160c26:0xdccfff);
+ }
+ for(int i=0;i<3;i++)lv_obj_set_flag(memoKeys[i],LV_OBJ_FLAG_HIDDEN,tab!=5);
+ char text[96];
+ if(tab==4){
+    market_load();
+    snprintf(text,sizeof(text),"TAIEX   %02d/%02d%s",market.day/100%100,market.day%100,market.index_error?" !":"");
+    set_label(quoteText[0],market.day?text:"TAIEX");
+    snprintf(text,sizeof(text),"%.2f",market.index);set_label(quoteText[1],market.day?text:"--");
+    snprintf(text,sizeof(text),"%+.2f    %+.2f%%",market.points,market.pct);
+    set_label(quoteText[2],market.day?text:market.index_error?"!":"...");
+    lv_obj_set_style_text_color(quoteText[2],lv_color_hex(market.points>0?0xff849c:market.points<0?COLOR_OK:0xd4c9ee),0);
+    snprintf(text,sizeof(text),"TWD     %02d/%02d%s",market.fxday/100%100,market.fxday%100,market.fx_error?" !":"");
+    set_label(quoteText[3],market.fxday?text:"TWD");
+    double rates[]={market.usd,market.jpy,market.cny};
+    for(int i=0;i<3;i++){
+       snprintf(text,sizeof(text),i?"%.5f":"%.3f",rates[i]);
+       set_label(quoteText[7+i],market.fxday?text:market.fx_error?"!":"--");
+    }
+    set_label(quoteText[10],marketBusy?"...":"TWSE   /   TAIFEX");
+ }else if(tab==5){
+    int op=pocket_memo_status(3),n=pocket_memo_status(memoSlot);
+    bool confirm=confirmUntil&&(int32_t)(confirmUntil-lv_tick_get())>0;
+    if(op==2||op==5||op==7)muse_state_poke();
+    int seconds=(op==2||op==5?pocket_memo_status(4):n>0?n:0)/50;
+    snprintf(text,sizeof(text),"%02d   /   03",memoSlot+1);set_label(memoText[0],text);
+    snprintf(text,sizeof(text),"%02d:%02d",seconds/60,seconds%60);set_label(memoText[1],text);
+    lv_obj_set_style_text_color(memoText[1],lv_color_hex(op==2?0xff849c:0xffffff),0);
+    set_label(memoText[2],confirm?"DELETE ?":op==2?"REC":op==5?"PLAY":op?"...":pocket_memo_status(5)||n<0?"!":n?"LOCAL":"MAX  01:00");
+    lv_image_set_src(memoPics[0],op?&img_stopmemo:n>0?&img_playmemo:&img_recordmemo);
+    ink(memoPics[0],n>0?COLOR_OK:0xff778b);
+    lv_image_set_src(memoPics[2],confirm?&img_okmemo:&img_trashmemo);ink(memoPics[2],confirm?0xff778b:0xdecaff);
+    lv_obj_set_flag(memoKeys[1],LV_OBJ_FLAG_HIDDEN,op!=0);
+    lv_obj_set_flag(memoKeys[2],LV_OBJ_FLAG_HIDDEN,op!=0||n<=0);
+ }
+}
+
 static void pkclose(void){
+ if(panel)extra_leave();
  dock=false;
  if(panel){lv_obj_delete(panel);panel=NULL;}
 }
 static void pkact(lv_event_t *e){
  int k=(int)(intptr_t)lv_event_get_user_data(e);
  muse_state_poke();
+ if(k>=10){extra_press(k);return;}
+ if(k>=0&&k<4)extra_leave();
  if(k==5){dockDismissed=true;pkclose();return;}
  if(k>=6&&k<=9){
     keyAt=lv_tick_get();
@@ -1148,9 +1452,11 @@ static lv_obj_t *pkbtn(int x,int y,int w,int k){
  lv_obj_set_size(o,w,48);lv_obj_align(o,LV_ALIGN_TOP_MID,x,y);
  lv_obj_remove_flag(o,LV_OBJ_FLAG_SCROLLABLE);lv_obj_add_flag(o,LV_OBJ_FLAG_CLICKABLE);
  lv_obj_set_style_bg_color(o,lv_color_hex(COLOR_CARD),0);lv_obj_set_style_bg_opa(o,255,0);lv_obj_set_style_radius(o,22,0);
- lv_obj_t *t=glyph(o,faces[k],COLOR_TEXT);
+ lv_obj_t *t=glyph(o,k>=10?extraImages[k-10]:faces[k],COLOR_TEXT);
  if(k<4)tabimg[k]=t;
- if(k>=6)keypic[k-6]=t;
+ if(k>=6&&k<=9)keypic[k-6]=t;
+ if(k>=10&&k<12)extraIcon[k-10]=t;
+ if(k>=12)memoPics[k-12]=t;
  lv_obj_add_event_cb(o,pkact,LV_EVENT_SHORT_CLICKED,(void*)(intptr_t)k);return o;
 }
 static lv_obj_t *datelab[7],*hotlab[7],*track[7],*rangebar[7],*todaybg;
@@ -1197,8 +1503,12 @@ static void pkopen(int page){
  }
  for(int i=0;i<5;i++)digit[i]=glyph(panel,nums[i],COLOR_TEXT);
  for(int i=0;i<4;i++)tabs[i]=pkbtn(-123+i*82,331,74,i);
- pkbtn(0,388,94,5);
+ pkbtn(0,382,72,5);
+ extra[0]=pkbtn(-82,382,66,10);extra[1]=pkbtn(82,382,66,11);
  for(int i=0;i<4;i++)keys[i]=pkbtn(-108+72*i,267,64,6+i);
+ extra_create();
+ memoKeys[0]=pkbtn(0,217,98,12);memoKeys[1]=pkbtn(107,217,80,13);memoKeys[2]=pkbtn(-107,217,80,14);
+ for(int i=0;i<3;i++)lv_obj_add_flag(memoKeys[i],LV_OBJ_FLAG_HIDDEN);
 }
 static void pkbutton(lv_event_t *e){
  muse_state_poke();
@@ -1230,7 +1540,8 @@ static void pkupdate(lv_timer_t *t){
  muse_ble_status_t bluetooth;muse_ble_status(&bluetooth);
  if(bluetooth.passkey||!pocket_visible()||muse_state_asleep()||muse_state_mode(NULL)!=MUSE_MODE_IDLE||lv_obj_has_flag(pocket_face,LV_OBJ_FLAG_HIDDEN))pkclose();
  int cmd=atomic_exchange(&request_page,0);
- if(cmd==5)pkclose();else if(cmd>0&&cmd<=4)pkopen(cmd-1);
+ if(cmd==5)pkclose();else if(cmd>0&&cmd<=4){extra_leave();pkopen(cmd-1);}
+ else if(cmd==6||cmd==7){pkopen(cmd-2);if(panel)extra_press(cmd+4);}
  bool hide=bluetooth.passkey||!pocket_visible()||muse_state_mode(NULL)!=MUSE_MODE_IDLE;
  lv_obj_set_flag(badge,LV_OBJ_FLAG_HIDDEN,hide);
  lv_obj_set_flag(inboxBtn,LV_OBJ_FLAG_HIDDEN,hide);
@@ -1373,7 +1684,7 @@ static void pkupdate(lv_timer_t *t){
           x=22;y=220;snprintf(buf,sizeof(buf),"%d~%d°    %d%%",d.lo,d.hi,d.rain);
        }
 
-    }else if(tab==1){if(i==3){ic=&img_sync;gc=fetching?COLOR_OK:0xff9559;}}
+    }else if(tab>=4){continue;}else if(tab==1){if(i==3){ic=&img_sync;gc=fetching?COLOR_OK:0xff9559;}}
     else if(i==1){
        if(count){strlcpy(buf,tab==2?pk->note[idx]:pk->event[idx],sizeof(buf));y=111;h=161;w=350;}
        else{ic=faces[tab];gy=165;gc=0x9384bb;y=210;strcpy(buf,"0");}
@@ -1384,6 +1695,7 @@ static void pkupdate(lv_timer_t *t){
        lv_obj_set_style_text_color(l,lv_color_hex(tone),0);set_label(l,buf);lv_obj_remove_flag(l,LV_OBJ_FLAG_HIDDEN);
     }
  }
+ extra_render();
  if(tab==2&&count&&!hide)pk->unread&=~(1u<<idx);
  xSemaphoreGive(pklock);
 }

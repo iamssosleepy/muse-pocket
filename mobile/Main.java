@@ -186,6 +186,12 @@ public class Main extends Activity {
   LinearLayout tools=strip(body,48,10);
   swap=action(tools,"更換終端",card,violet,1f,v->choose());
   action(tools,"連線診斷",card,mint,1f,v->diagnose());
+  LinearLayout daily=strip(body,50,10);
+  action(daily,"大盤與匯率",card,mint,1f,v->Market.show(this));
+  action(daily,"語音備忘錄",card,violet,1f,v->new AlertDialog.Builder(this)
+   .setTitle("終端上的語音備忘錄")
+   .setMessage("點終端主畫面的四格圖示，再點右下角麥克風。\n\n用右箭頭選 1–3 號位置。點紅色圓鈕開始，點方鈕停止並保存，每段最長 60 秒。\n\n有錄音時點播放。刪除請點垃圾桶，再於 3 秒內點勾確認。錄音只留在終端，不會傳給手機或 Muse。")
+   .setPositiveButton("完成",null).show());
   title(body,"同步到終端",20,white,true).setPadding(dp(6),dp(24),0,0);
   group=strip(body,288,12);group.getLayoutParams().height=-2;group.setOrientation(LinearLayout.VERTICAL);box(group,card,24);
   option("loc","天氣跟隨手機",ACCESS_COARSE_LOCATION,R.drawable.p_cloud,"使用大致位置，未取得時顯示淡水");

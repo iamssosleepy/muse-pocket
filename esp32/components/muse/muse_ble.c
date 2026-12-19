@@ -617,7 +617,9 @@ fail:
 }
 extern int __real_esp_tls_conn_new_sync(const char *,int,int,const esp_tls_cfg_t *,esp_tls_t *);
 static int through_phone(const char *h,int n,int port,const esp_tls_cfg_t *cfg,esp_tls_t *tls,int target){
- if(!cfg||cfg->is_plain_tcp||cfg->non_block||!cfg->crt_bundle_attach||port!=443||!phone_path())return -1;
+ extern const char pocket_twse_ca[];
+ if(!cfg||cfg->is_plain_tcp||cfg->non_block||port!=443||!phone_path())return -1;
+ if(!cfg->crt_bundle_attach && !(target==5 && cfg->cacert_buf==(const unsigned char *)pocket_twse_ca))return -1;
  int fd=relay_pair(target,cfg->timeout_ms>0?cfg->timeout_ms:15000);
  if(fd<0)return -1;
  if(esp_tls_set_conn_sockfd(tls,fd)!=ESP_OK){lwip_close(fd);return -1;}
@@ -631,9 +633,9 @@ int phone_muse(const char *h,int n,int port,const esp_tls_cfg_t *cfg,esp_tls_t *
  return through_phone(h,n,port,cfg,tls,1);
 }
 int __wrap_esp_tls_conn_new_sync(const char *h,int n,int port,const esp_tls_cfg_t *cfg,esp_tls_t *tls){
- static const char *const allowed[]={"api.muse.ai","hatch.metaaivm.com","generativelanguage.googleapis.com","api.open-meteo.com","hatch-api.meta.ai"};
+ static const char *const allowed[]={"api.muse.ai","hatch.metaaivm.com","generativelanguage.googleapis.com","api.open-meteo.com","hatch-api.meta.ai","openapi.twse.com.tw","openapi.taifex.com.tw"};
  if(h&&port==443&&phone_route()){
-  for(int i=0;i<5;i++)if(i!=1&&n==(int)strlen(allowed[i])&&!memcmp(h,allowed[i],n))
+  for(int i=0;i<7;i++)if(i!=1&&n==(int)strlen(allowed[i])&&!memcmp(h,allowed[i],n))
     return through_phone(h,n,port,cfg,tls,i);
  }
  return __real_esp_tls_conn_new_sync(h,n,port,cfg,tls);

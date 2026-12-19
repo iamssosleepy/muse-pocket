@@ -2884,6 +2884,141 @@ static void note_toggled(bool on)
 #endif
 }
 
+// Offline voice memos. The SDK's outbound voice-note queue never receives these samples.
+#include "esp_partition.h"
+#include "esp_crc.h"
+#define MEMO_SLOT 0x80000u
+#define MEMO_MAX 3000u
+#define MEMO_BLOCK (MUSE_AUDIO_CHUNK/2)
+#define MEMO_MAGIC 0x314d5056u
+typedef struct { uint32_t magic,blocks,checksum,guard; } memo_header;
+_Static_assert(MEMO_MAX*MEMO_BLOCK+4096<MEMO_SLOT,"memo capacity");
+static bool memo_header_ok(memo_header h){
+ return h.magic==MEMO_MAGIC&&h.blocks>0&&h.blocks<=MEMO_MAX&&
+        h.guard==~(h.magic^h.blocks^h.checksum);
+}
+static bool memo_blank(const uint8_t *data,size_t size){
+ for(size_t i=0;i<size;i++)if(data[i]!=255)return false;
+ return true;
+}
+// End of portable memo checks.
+static atomic_int memo_length[3],memo_state,memo_progress,memo_selected,memo_error;
+static atomic_bool memo_stop,memo_loaded;
+static TaskHandle_t memo_writer;
+static uint8_t *memo_buffer;
+static const esp_partition_t *memo_storage(void){
+#if CONFIG_MUSE_GADGET_BLE_AUDIO || CONFIG_MUSE_GADGET_BLE_QUEUE
+ return NULL;
+#else
+ const esp_partition_t *p=esp_partition_find_first(ESP_PARTITION_TYPE_DATA,(esp_partition_subtype_t)0x4D,"mg_queue");
+ return p&&p->address==0xe30000&&p->size==0x1d0000&&!p->encrypted?p:NULL;
+#endif
+}
+static bool memo_empty(const esp_partition_t *p,size_t off){
+ for(size_t i=0;i<MEMO_SLOT;i+=4096){
+    if(esp_partition_read(p,off+i,memo_buffer,4096)!=ESP_OK||!memo_blank(memo_buffer,4096))return false;
+ }
+ return true;
+}
+static bool memo_read_header(const esp_partition_t *p,size_t off,memo_header *h){
+ return esp_partition_read(p,off,h,sizeof(*h))==ESP_OK&&memo_header_ok(*h);
+}
+static void memo_storage_worker(void *arg){
+ for(;;){
+    ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
+    int op=memo_state,slot=memo_selected;
+    size_t off=slot*MEMO_SLOT;
+    const esp_partition_t *p=memo_storage();
+    if(!memo_buffer)memo_buffer=heap_caps_malloc(MEMO_BLOCK*MEMO_MAX,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    bool ok=p&&memo_buffer;
+    memo_header h={0};
+    if(ok&&op==1){
+       for(int i=0;i<3;i++){
+          size_t base=i*MEMO_SLOT;
+          memo_length[i]=memo_read_header(p,base,&h)?(int)h.blocks:memo_empty(p,base)?0:-1;
+       }
+       memo_loaded=true;
+    }else if(ok&&op==3){
+       size_t len=memo_progress*MEMO_BLOCK;
+       h.magic=MEMO_MAGIC;h.blocks=memo_progress;h.checksum=esp_crc32_le(0,memo_buffer,len);
+       h.guard=~(h.magic^h.blocks^h.checksum);
+       // The slot was checked blank before recording. Commit the header last.
+       ok=memo_header_ok(h)&&memo_length[slot]==0;
+       for(size_t i=0;ok&&i<len;i+=4096){
+          size_t n=len-i>4096?4096:len-i;
+          ok=esp_partition_write(p,off+4096+i,memo_buffer+i,n)==ESP_OK;
+       }
+       if(ok)ok=esp_partition_write(p,off,&h,sizeof(h))==ESP_OK;
+       memo_length[slot]=ok?(int)h.blocks:-1;
+    }else if(ok&&op==4){
+       ok=memo_read_header(p,off,&h);
+       if(ok){
+          size_t len=h.blocks*MEMO_BLOCK;
+          ok=esp_partition_read(p,off+4096,memo_buffer,len)==ESP_OK&&esp_crc32_le(0,memo_buffer,len)==h.checksum;
+          if(ok&&!memo_stop){memo_length[slot]=h.blocks;memo_state=5;continue;}
+       }
+    }else if(ok&&op==6){
+       ok=memo_read_header(p,off,&h)&&esp_partition_erase_range(p,off,MEMO_SLOT)==ESP_OK;
+       if(ok)memo_length[slot]=0;
+    }else if(ok&&op==7){
+       ok=memo_empty(p,off);
+       if(ok&&!memo_stop){memo_state=2;continue;}
+    }
+    if(memo_buffer)memset(memo_buffer,0,MEMO_BLOCK*MEMO_MAX);
+    memo_error=ok?0:1;memo_state=0;
+ }
+}
+int pocket_memo_status(int i){
+ if(i>=0&&i<3)return memo_loaded?memo_length[i]:-2;
+ return i==3?memo_state:i==4?memo_progress:memo_error;
+}
+void pocket_memo_action(int slot,int op){
+ if(op==0){memo_stop=true;return;}
+ if(slot<0||slot>=3||memo_state||muse_state_asleep()||muse_state_mode(NULL)!=MUSE_MODE_IDLE)return;
+ if(op==1&&memo_loaded)return;
+ if(op!=1&&(!memo_loaded||memo_length[slot]<0))return;
+ if(op==7&&memo_length[slot]!=0)return;
+ if((op==4||op==6)&&!memo_length[slot])return;
+ if(!memo_writer&&xTaskCreateWithCaps(memo_storage_worker,"memo_io",5120,NULL,3,&memo_writer,MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)!=pdPASS){
+    memo_error=1;return;
+ }
+ memo_stop=false;memo_progress=0;memo_error=0;memo_selected=slot;memo_state=op;
+ xTaskNotifyGive(memo_writer);
+}
+static void memo_run(void){
+ int op=memo_state;
+ bool rec=op==2;
+ int limit=rec?(int)MEMO_MAX:memo_length[memo_selected];
+ muse_adpcm_t codec={0};
+ claim_audio(true);
+ pre_reset();muse_wakeword_set_playback(true);
+ bool failed=false;
+ for(int i=0;i<limit&&!memo_stop;i++){
+    if(muse_state_asleep()||muse_state_mode(NULL)!=MUSE_MODE_IDLE)break;
+    if(i%25==0)muse_state_poke();
+    uint8_t *b=memo_buffer+i*MEMO_BLOCK;
+    if(rec){
+       if(muse_audio_read(s_chunk,MUSE_AUDIO_CHUNK)!=ESP_OK){failed=true;break;}
+       muse_adpcm_encode_block(&codec,s_chunk,MUSE_AUDIO_CHUNK,b);
+    }else{
+       muse_adpcm_decode_block(&codec,b,MUSE_AUDIO_CHUNK,s_chunk);
+       if(muse_audio_write(s_chunk,MUSE_AUDIO_CHUNK)!=ESP_OK){failed=true;break;}
+    }
+    memo_progress=i+1;
+    muse_input_event_t ignored;
+    while(xQueueReceive(s_queue,&ignored,0)==pdTRUE){}
+ }
+ if(!rec)muse_audio_write_end();
+ memset(s_chunk,0,sizeof(s_chunk));
+ pre_reset();muse_wakeword_set_playback(false);
+ if(rec&&!failed&&memo_progress>=10){
+    memo_state=3;xTaskNotifyGive(memo_writer);
+ }else{
+    memset(memo_buffer,0,MEMO_MAX*MEMO_BLOCK);
+    memo_error=failed;memo_state=0;
+ }
+}
+
 static void voice_task(void *arg)
 {
     bool pending_down = false;
@@ -2970,6 +3105,9 @@ static void voice_task(void *arg)
                  * Wi-Fi to send saved notes), so the CPU can stay asleep. */
                 muse_state_wait_awake(s_waiting ? HELD_POLL_MS : REST_BACKSTOP_MS);
                 continue;
+            }
+            if (memo_state==2 || memo_state==5) {
+                memo_run();continue;
             }
             if (s_chirp || s_mp3test || s_loopback) {
                 claim_audio(true);
