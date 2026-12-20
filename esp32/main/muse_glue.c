@@ -1214,7 +1214,10 @@ void muse_glue_led_state(led_state_t state) {
     }
     muse_link_set_state(st);
 #if CONFIG_MUSE_AVATAR_SYNC
-    if (state == LED_STATE_UNPAIRED) muse_avatar_clear();
+    /* A transient auth/profile transition can report UNPAIRED before the
+     * pairing state is restored. Do not erase the user's avatar here.
+     * Explicit owner wipes call passcode_forget(), which owns avatar deletion.
+     */
     if (state == LED_STATE_UNPAIRED || state == LED_STATE_VM_SWITCHING || state == LED_STATE_PAIRING_CONFIRM_REQUIRED)
         muse_avatar_pairing_changed();
 #endif

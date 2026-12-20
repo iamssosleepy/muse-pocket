@@ -11,3 +11,5 @@ python3 tests/test_cards.py
 python3 tests/test_idle_wake.py
 python3 tests/test_health.py
 python3 tests/test_motion.py
+
+python3 tests/test_avatar_preservation.py
