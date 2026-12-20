@@ -4087,6 +4087,13 @@ static void update_status(muse_mode_t mode, float now)
 {
     uint32_t accent = muse_pixel_accent(mode);
     const char *name = mode == MUSE_MODE_IDLE ? s_idle_name : MODE_NAMES[mode];
+#if CONFIG_MUSE_AVATAR_SYNC
+    if (mode == MUSE_MODE_IDLE && muse_avatar_source() == MUSE_AVATAR_PERSONAL) {
+        const char *avatar_status = muse_avatar_status();
+        if (avatar_status && strstr(avatar_status, "unavailable")) name = "Avatar unavailable";
+        else if (avatar_status && strstr(avatar_status, "Updating")) name = "Avatar updating";
+    }
+#endif
     if (mode == MUSE_MODE_THINKING && muse_voice_call_view() == MUSE_VOICE_VIEW_WORKING) {
         name = "Working";   /* sentence case, as MODE_NAMES */
         uint32_t working = muse_pixel_working_accent();
